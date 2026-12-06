@@ -1,0 +1,67 @@
+name: argentina-post
+x-app-environment: &app-env
+  DATABASE_URL: postgresql://argpost:${POSTGRES_PASSWORD:?Ejecutá el configurador}@db:5432/argpost
+  S3_ENDPOINT: http://objetos:8333
+  S3_REGION: us-east-1
+  S3_BUCKET: argentina-post
+  AWS_ACCESS_KEY_ID: argpost
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Ejecutá el configurador}
+  APP_ORIGIN: ${APP_ORIGIN:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+  GOOGLE_APP_ID: ${GOOGLE_APP_ID:-}
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: argpost
+      POSTGRES_USER: argpost
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U argpost -d argpost"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  objetos:
+    image: chrislusf/seaweedfs:4.56_large_disk
+    restart: unless-stopped
+    command: ["mini","-dir=/data","-webdav=false","-admin.ui=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: argpost
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: argentina-post
+    volumes:
+      - medios:/data
+  web:
+    image: argentina-post-local:0.1
+    build: .
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      objetos:
+        condition: service_started
+    command: ["sh","-c","npm run migrate && exec npm start"]
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  worker:
+    image: argentina-post-local:0.1
+    pull_policy: never
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["npm","run","worker"]
+volumes:
+  pg: {}
+  medios: {}
