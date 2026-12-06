@@ -15,7 +15,11 @@ Abrí http://localhost:3000. La instalación comienza con una portada vacía. Pa
 
 ## Proyecto de Supabase
 
-La URL pública prevista para recibir las publicaciones del editor local es https://intuqcyzgscfhyjkdnjr.supabase.co. La integración de publicación está pendiente. El guardado de borradores funciona sin conexión.
+El proyecto de publicaciones usa `https://intuqcyzgscfhyjkdnjr.supabase.co`. Para instalar el esquema por primera vez, abrí **SQL Editor → New query** en ese proyecto, copiá el [SQL de instalación](supabase/migrations/20261206000100_publicaciones.sql) completo y pulsá **Run**. La instalación se aplica en una transacción. En **Table Editor** deben aparecer `post_topics` (27 ámbitos en nueve categorías) y `post_publications` (vacía al instalar).
+
+Las filas de `post_publications` son públicas. Los borradores se guardan en el dispositivo. Al integrar el editor, el cliente enviará la copia para publicar con una sesión de Supabase Auth y la bajada preparada por `excerpt`. PostgreSQL asigna el propietario desde esa sesión. Para corregir o retirar una publicación, el cliente debe filtrar por su identificador y por la revisión que abrió. Si la operación afecta cero filas, debe volver a leer la versión vigente. La conexión del botón Publicar y la recuperación de la identidad del autor son pasos posteriores.
+
+La [prueba de permisos](tests/supabase-publicaciones.sql) se ejecuta con psql en una base de desarrollo con el esquema instalado. Comprueba lectura pública, cambios exclusivos del autor y protección frente a correcciones de una revisión antigua. Revierte los datos de prueba al terminar.
 
 ## Prueba del editor local
 

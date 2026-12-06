@@ -7,6 +7,7 @@ export async function sourceArchive() {
     "components",
     "lib",
     "db",
+    "supabase/migrations",
     "scripts",
     "tests",
     "public",
