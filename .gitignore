@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.*.local
+data/
+*.tsbuildinfo
+public/descargas/*.zip
+!public/descargas/editor-local.zip
+*.argpost.json
+playwright-report/
