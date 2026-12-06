@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { strToU8, zipSync } from "fflate";
 
+const project = JSON.parse(await readFile("components/local/project.json", "utf8"));
 const bundle = await build({
   entryPoints: ["components/local/LocalWriter.tsx"], bundle: true, minify: true,
   write: false, jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -17,12 +18,16 @@ const localCss = `
 .local-summary { grid-column: 1/-1; }
 .local-sheet .write-body { font-family: Georgia,serif; }
 .local-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.publication-review { width: min(720px, calc(100% - 28px)); max-height: 86vh; padding: 24px; border: 1px solid var(--line); }
+.publication-review::backdrop { background: #201b1b88; }
+.publication-review h3 { font: bold 30px Georgia,serif; margin: 12px 0; }
+.publication-review [role=alert] { color: var(--red); }
 @media (max-width: 550px) { .local-fields { grid-template-columns: 1fr; } }
 `;
 const script = bundle.outputFiles[0].text.replaceAll(/<\/script/gi, "<\\/script");
 const html = `<!doctype html><html lang="es-AR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src ${project.url}; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Editor local · Argentina Post</title><style>${css}\n${localCss}</style></head>
 <body><div id="root"></div><script>${script}</script></body></html>`;
 await mkdir("public/descargas", { recursive: true });

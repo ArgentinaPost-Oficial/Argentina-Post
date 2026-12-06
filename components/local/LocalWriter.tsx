@@ -4,7 +4,10 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { Toolbar } from "@/components/editor/Toolbar";
 import { extensions } from "@/components/editor/extensions";
 import { blank, type Draft } from "@/lib/document";
-import { section, sections, slugify } from "@/lib/catalog";
+import { section, sections, slugify, uuidPattern } from "@/lib/catalog";
+
+import { Body } from "@/components/Body";
+import { prepareNote, publishNote, type Publication } from "./publish";
 
 // The portable text edition has no media server.
 const textExtensions = extensions.filter((extension) => extension.name !== "media");
@@ -15,6 +18,12 @@ function LocalWriter() {
   const [draft, setDraft] = useState<Draft>(blank);
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [publication, setPublication] = useState<Publication>(() => ({ id: crypto.randomUUID(), revision: 0 }));
+  const [preview, setPreview] = useState<ReturnType<typeof prepareNote> | null>(null);
+  const [sending, setSending] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const inFlight = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const editor = useEditor({
     extensions: textExtensions,
@@ -36,9 +45,37 @@ function LocalWriter() {
     setDraft((previous) => ({ ...previous, ...fields }));
     changed();
   }
+  function review() {
+    if (!editor) return;
+    try {
+      setPreview(prepareNote({ ...draft, body: editor.getJSON() }, name));
+      setPublishError("");
+      dialog.current?.showModal();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Revisá los datos de la nota.");
+    }
+  }
+  async function confirmPublication() {
+    if (!preview || inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    setPublishError("");
+    try {
+      const saved = await publishNote(publication, preview);
+      setPublication(saved);
+      setDirty(true);
+      dialog.current?.close();
+      setMessage("Publicación confirmada en Supabase. Revisión " + saved.revision + ". Guardá el borrador actualizado para volver a editar esta nota.");
+    } catch (err) {
+      setPublishError(err instanceof Error ? err.message : "No se pudo confirmar la publicación.");
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  }
   function download() {
     if (!editor) return;
-    const record = { format, name, draft: { ...draft, body: editor.getJSON() } };
+    const record = { format, name, publication, draft: { ...draft, body: editor.getJSON() } };
     const blob = new Blob([JSON.stringify(record)], { type: "application/json" });
     const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -58,9 +95,13 @@ function LocalWriter() {
       if (record.format !== format || typeof record.name !== "string" || !d ||
           !["title", "summary", "category", "topic"].every((field) => typeof d[field] === "string") ||
           d.body?.type !== "doc") throw Error();
+      const ref = record.publication;
+      if (ref !== undefined && (!ref || typeof ref.id !== "string" || !uuidPattern.test(ref.id) ||
+          !Number.isSafeInteger(ref.revision) || ref.revision < 0)) throw Error();
       const body = editor.schema.nodeFromJSON(d.body);
       body.check();
       editor.commands.setContent(body, { emitUpdate: false, errorOnInvalidContent: true });
+      setPublication(ref ?? { id: crypto.randomUUID(), revision: 0 });
       setName(record.name);
       setDraft({ ...blank, title: d.title, category: d.category, topic: d.topic, summary: d.summary });
       setDirty(false);
@@ -90,8 +131,28 @@ function LocalWriter() {
     <div className="local-actions">
       <button className="btn primary" type="button" onClick={download}>Guardar borrador</button>
       <button className="btn outline" type="button" onClick={() => picker.current?.click()}>Abrir borrador</button>
+      <button className="btn outline" type="button" onClick={review}>{publication.revision ? "Revisar corrección" : "Publicar"}</button>
       <input hidden type="file" accept=".json" ref={picker} onChange={e => { void restore(e.target.files?.[0]); e.target.value = ""; }} />
     </div>
+    <dialog className="publication-review" ref={dialog} aria-labelledby="review-title"
+      onCancel={e => { if (inFlight.current) e.preventDefault(); }} onClose={() => setPreview(null)}>
+      {preview && <>
+        <h2 id="review-title">{publication.revision ? "Revisar corrección" : "Revisar publicación"}</h2>
+        <p>{section(preview.category)?.name} · {preview.topic}</p>
+        <h3>{preview.title}</h3>
+        <p>Por {preview.author_name}</p>
+        <p>{preview.summary}</p>
+        <Body doc={preview.body} />
+        <p>Al confirmar, esta copia será pública. Tu sesión de autor se guarda en este navegador.</p>
+        {publishError && <p role="alert">{publishError}</p>}
+        <div className="local-actions">
+          <button className="btn primary" type="button" disabled={sending} onClick={confirmPublication}>
+            {sending ? "Enviando…" : "Confirmar publicación"}
+          </button>
+          <button className="btn outline" type="button" disabled={sending} onClick={() => dialog.current?.close()}>Volver al borrador</button>
+        </div>
+      </>}
+    </dialog>
     <p role="status">{message || (dirty ? "Cambios sin guardar" : "")}</p>
   </main>;
 }
