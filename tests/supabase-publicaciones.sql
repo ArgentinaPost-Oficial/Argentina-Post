@@ -6,6 +6,7 @@ select gen_random_uuid() as author, gen_random_uuid() as other, gen_random_uuid(
 insert into auth.users (id) values (:'author'), (:'other');
 select set_config('request.jwt.claim.sub', :'author', true);
 set local role authenticated;
+select public.post_save_profile('Luz','','',repeat('a',64));
 insert into public.post_publications (id,author_name,title,summary,category,topic,body)
 values (:'note','Luz','Escuela','Una nota de prueba','educacion','Escuela',
 '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Comenzaron las clases."}]}]}');
