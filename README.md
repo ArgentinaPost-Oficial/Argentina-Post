@@ -23,6 +23,12 @@ Para publicar, abrí el HTML descargado y tu borrador, elegí **Publicar**, revi
 
 La [prueba de permisos](tests/supabase-publicaciones.sql) se ejecuta con psql en una base de desarrollo con el esquema instalado. Comprueba lectura pública, cambios exclusivos del autor y protección frente a correcciones de una revisión antigua. Revierte los datos de prueba al terminar.
 
+## Portada pública en Cloudflare Pages
+
+La portada consulta las notas publicadas en Supabase, con acceso público de lectura. Cada nota conserva su enlace `/articulo/<uuid>` cuando el autor la corrige. La edición inicial permite navegar por categorías y enumera las notas por fecha de publicación.
+
+Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudflare Pages podés usar esa carpeta como directorio de salida o subir el [ZIP para Direct Upload](public/descargas/lector-pages.zip). El ZIP contiene el sitio compilado y tiene `index.html` en la raíz. Pages sirve los enlaces directos de notas con su enrutamiento para aplicaciones de una sola página.
+
 ## Prueba del editor local
 
 Podés [descargar el editor portátil](https://github.com/ArgentinaPost-Oficial/Argentina-Post/raw/refs/heads/main/public/descargas/editor-local.zip). Con las dependencias del proyecto instaladas, ejecutá `npm run editor:local` para generar `public/descargas/editor-local.zip`. Descomprimí el ZIP y abrí el HTML en tu navegador. Podés escribir sin conexión, guardar una nota de texto con formato en un archivo `.argpost.json` y volver a abrirla. El nombre de autor se guarda dentro del borrador. Esta primera prueba usa guardado manual.

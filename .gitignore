@@ -9,3 +9,5 @@ public/descargas/*.zip
 !public/descargas/editor-local.zip
 *.argpost.json
 playwright-report/
+dist-lector/
+!public/descargas/lector-pages.zip

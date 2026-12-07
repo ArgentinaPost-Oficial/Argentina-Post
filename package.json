@@ -16,6 +16,7 @@
     "worker": "tsx scripts/worker.ts",
     "moderador": "tsx scripts/moderator.ts",
     "test": "tsx --test tests/*.test.ts",
+    "build:lector": "node scripts/lector-publico.mjs",
     "editor:local": "node scripts/editor-local.mjs"
   },
   "dependencies": {

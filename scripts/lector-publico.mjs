@@ -1,0 +1,23 @@
+import { zipSync } from "fflate";
+import { build } from "esbuild";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+
+const out = "dist-lector";
+await mkdir(out, { recursive: true });
+await build({ entryPoints: ["components/reader/Reader.tsx"], bundle: true, minify: true,
+  jsx:"automatic", outfile: out + "/lector.js", define: { "process.env.NODE_ENV": '"production"' } });
+const css = await Promise.all(["app/globals.css", "components/reader/reader.css"].map(f => readFile(f, "utf8")));
+await writeFile(out + "/lector.css", css.join("\n"));
+await writeFile(out + "/index.html", `<!doctype html><html lang="es-AR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Argentina Post</title>
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/lector.css"><script defer src="/lector.js"></script>
+</head><body><div id="root"></div><noscript>Activá JavaScript para leer las publicaciones.</noscript></body></html>`);
+await writeFile(out + "/icon.svg", await readFile("app/icon.svg"));
+
+// Cloudflare Pages accepts a ZIP with index.html at the root for Direct Upload.
+const assets = {};
+for (const name of ["index.html", "lector.js", "lector.css", "icon.svg"]) {
+  assets[name] = new Uint8Array(await readFile(out + "/" + name));
+}
+await mkdir("public/descargas", { recursive: true });
+await writeFile("public/descargas/lector-pages.zip", zipSync(assets));
