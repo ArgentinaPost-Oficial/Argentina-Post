@@ -27,7 +27,7 @@ La [prueba de permisos](tests/supabase-publicaciones.sql) se ejecuta con psql en
 
 La portada consulta las notas publicadas en Supabase, con acceso público de lectura. Cada nota conserva su enlace `/articulo/<uuid>` cuando el autor la corrige. La edición inicial permite navegar por categorías y enumera las notas por fecha de publicación.
 
-Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudflare Pages podés usar esa carpeta como directorio de salida o subir el [ZIP para Direct Upload](public/descargas/lector-pages.zip). El ZIP contiene el sitio compilado y tiene `index.html` en la raíz. Pages sirve los enlaces directos de notas con su enrutamiento para aplicaciones de una sola página.
+Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudflare Pages podés usar esa carpeta como directorio de salida o subir el [ZIP para Direct Upload](public/descargas/lector-pages.zip). El ZIP contiene el sitio compilado y tiene `index.html` en la raíz. El archivo `_redirects` del ZIP sirve la portada en las rutas de artículos y conserva la dirección de la nota, tanto en Pages como en Workers con recursos estáticos.
 
 ## Prueba del editor local
 

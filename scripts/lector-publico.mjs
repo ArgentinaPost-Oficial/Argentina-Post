@@ -14,9 +14,12 @@ await writeFile(out + "/index.html", `<!doctype html><html lang="es-AR"><head><m
 </head><body><div id="root"></div><noscript>Activá JavaScript para leer las publicaciones.</noscript></body></html>`);
 await writeFile(out + "/icon.svg", await readFile("app/icon.svg"));
 
+// Serve the reader shell on article navigation, including in a static-only Worker.
+await writeFile(out + "/_redirects", "/articulo/* / 200\n");
+
 // Cloudflare Pages accepts a ZIP with index.html at the root for Direct Upload.
 const assets = {};
-for (const name of ["index.html", "lector.js", "lector.css", "icon.svg"]) {
+for (const name of ["index.html", "lector.js", "lector.css", "icon.svg", "_redirects"]) {
   assets[name] = new Uint8Array(await readFile(out + "/" + name));
 }
 await mkdir("public/descargas", { recursive: true });
