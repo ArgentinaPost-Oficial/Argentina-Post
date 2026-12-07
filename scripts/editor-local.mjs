@@ -22,6 +22,14 @@ const localCss = `
 .publication-review::backdrop { background: #201b1b88; }
 .publication-review h3 { font: bold 30px Georgia,serif; margin: 12px 0; }
 .publication-review [role=alert] { color: var(--red); }
+.creator-panel { background: #faf8f5; padding: 18px; margin: 18px 0; border-top: 3px solid var(--red); }
+.creator-panel fieldset { border: 0; padding: 0; }
+.creator-panel legend,.creator-panel h2 { font: bold 24px Georgia,serif; }
+.creator-panel li { margin: 12px 0; }
+.creator-panel details { margin: 12px 0; }
+.creator-panel button { margin: 4px; padding: 5px 10px; cursor:pointer; }
+.recovery-key { overflow-wrap:anywhere; user-select:all; }
+.official-badge { color:#9b1818; }
 @media (max-width: 550px) { .local-fields { grid-template-columns: 1fr; } }
 `;
 const script = bundle.outputFiles[0].text.replaceAll(/<\/script/gi, "<\\/script");

@@ -17,15 +17,25 @@ Abrí http://localhost:3000. La instalación comienza con una portada vacía. Pa
 
 El proyecto de publicaciones usa `https://intuqcyzgscfhyjkdnjr.supabase.co`. Para instalar el esquema por primera vez, abrí **SQL Editor → New query** en ese proyecto, copiá el [SQL de instalación](supabase/migrations/20261206000100_publicaciones.sql) completo y pulsá **Run**. La instalación se aplica en una transacción. En **Table Editor** deben aparecer `post_topics` (27 ámbitos en nueve categorías) y `post_publications` (vacía al instalar).
 
-Las filas de `post_publications` son públicas. Los borradores se guardan en el dispositivo. El editor portátil envía la copia al confirmar la publicación con una sesión de Supabase Auth y la bajada preparada por `excerpt`. PostgreSQL asigna el propietario desde esa sesión. Para corregir o retirar una publicación, el cliente debe filtrar por su identificador y por la revisión que abrió. Si la operación afecta cero filas, debe volver a leer la versión vigente. En **Authentication → Sign In / Providers**, activá **Allow anonymous sign-ins** para que el autor pueda publicar con su nombre. El editor usa la clave pública del proyecto. La lectura y el guardado local funcionan sin sesión.
+Para actualizar un proyecto que ya publica, ejecutá **una vez** la [migración de creadores y likes](supabase/migrations/20261207000100_creadores_y_likes.sql) en el SQL Editor del proyecto. Conserva los artículos y sus identificadores y crea un perfil por autor existente. Después actualizá el lector y el editor. El proyecto usa **Allow anonymous sign-ins** de Supabase Auth para crear sesiones privadas sin pedir correo. La cuenta POST queda vinculada al perfil mediante un código de recuperación.
 
-Para publicar, abrí el HTML descargado y tu borrador, elegí **Publicar**, revisá el contenido y pulsá **Confirmar publicación**. Guardá de nuevo el JSON después de publicar o corregir: contiene el identificador y la revisión. Conservá ese archivo actualizado, el HTML en su misma ubicación y los datos del navegador en el que publicaste. La sesión de autor está en ese navegador; la recuperación en otro dispositivo está pendiente.
+Abrí el HTML actualizado en la misma ubicación y navegador del editor anterior para conservar la sesión de tus notas existentes. Creá la cuenta con tu nombre, descripción opcional y foto o avatar opcional. Guardá el código privado fuera del navegador. En otra computadora usá **Recuperar mi cuenta** con ese código. Los JSON de borrador se pueden compartir sin dar acceso al perfil. La primera alta y recuperación requieren conexión. Después podés redactar y guardar borradores sin conexión. **Mis publicaciones** permite abrir una nota directamente de Supabase, corregirla bajo el mismo enlace, o retirarla con confirmación.
+
+### Cuenta oficial
+
+Desde el editor que controlás, creá o completá tu perfil con un nombre provisorio y guardá su código privado. Copiá **Datos de mi cuenta → ID del creador**. Como propietario del proyecto, ejecutá en el SQL Editor lo siguiente, reemplazando el marcador por **tu propio UUID**:
+
+```sql
+select post_private.designate_admin('TU-UUID-DE-CREADOR'::uuid);
+```
+
+Al recargar, tu perfil y tus notas muestran la insignia **Cuenta oficial**. Solo una cuenta puede recibirla. La activación requiere acceso administrativo a Supabase. Los nombres visibles comunes pueden repetirse. La reserva contempla mayúsculas, acentos, espacios, puntuación, formas Unicode compatibles y sustituciones visuales habituales. La insignia proviene del identificador autorizado en la base.
 
 La [prueba de permisos](tests/supabase-publicaciones.sql) se ejecuta con psql en una base de desarrollo con el esquema instalado. Comprueba lectura pública, cambios exclusivos del autor y protección frente a correcciones de una revisión antigua. Revierte los datos de prueba al terminar.
 
 ## Portada pública en Cloudflare Pages
 
-La portada consulta las notas publicadas en Supabase, con acceso público de lectura. Cada nota conserva su enlace `/articulo/<uuid>` cuando el autor la corrige. La edición inicial permite navegar por categorías y enumera las notas por fecha de publicación.
+La portada consulta las notas publicadas en Supabase, con acceso público de lectura. Cada nota conserva su enlace `/articulo/<uuid>` cuando el autor la corrige. La portada ordena por likes con desempate por fecha. La firma enlaza al perfil público, que lista las notas por fecha. Cada visitante puede dar o retirar un like sin registrarse; la identificación se guarda en el navegador y puede cambiar al borrar sus datos.
 
 Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudflare Pages podés usar esa carpeta como directorio de salida o subir el [ZIP para Direct Upload](public/descargas/lector-pages.zip). El ZIP contiene el sitio compilado y tiene `index.html` en la raíz. El archivo `_redirects` del ZIP sirve la portada en las rutas de artículos y conserva la dirección de la nota, tanto en Pages como en Workers con recursos estáticos.
 

@@ -16,3 +16,10 @@
 .reader-pages,.reader-footer { display:flex; justify-content:space-between; gap:16px }
 .reader-footer { padding:18px 0 28px; border-top:2px solid var(--ink); font-size:14px }
 @media(max-width:600px){.reader-mast .wordmark {font-size:clamp(29px,8vw,42px)} .reader-write {font-size:14px} .reader-main {padding-top:22px}}
+
+.reader-byline a { text-decoration:underline; text-underline-offset:3px }
+.official-badge { color:#9b1818; font:700 14px Arial,sans-serif; white-space:nowrap }
+.reader-like { margin:14px 0 }
+.reader-like button { padding:6px 12px; border:1px solid #aaa; border-radius:4px; background:#fff; cursor:pointer }
+.reader-like button[aria-pressed=true] { color:var(--red); border-color:currentColor }
+.creator-header { border-bottom:1px solid var(--line); padding-bottom:12px }

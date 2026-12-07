@@ -6,6 +6,8 @@ import { extensions } from "@/components/editor/extensions";
 import { blank, type Draft } from "@/lib/document";
 import { section, sections, slugify, uuidPattern } from "@/lib/catalog";
 
+import { cachedProfile, CreatorPanel, type RemoteNote } from "./CreatorPanel";
+import { type Creator } from "@/components/CreatorIdentity";
 import { Body } from "@/components/Body";
 import { prepareNote, publishNote, type Publication } from "./publish";
 
@@ -14,7 +16,9 @@ const textExtensions = extensions.filter((extension) => extension.name !== "medi
 const format = "argentina-post/borrador-local/1";
 
 function LocalWriter() {
-  const [name, setName] = useState("");
+  const [profile,setProfile] = useState<Creator|null>(cachedProfile);
+  const [refresh,setRefresh] = useState(0);
+  const name = profile?.name || "";
   const [draft, setDraft] = useState<Draft>(blank);
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -63,6 +67,7 @@ function LocalWriter() {
     try {
       const saved = await publishNote(publication, preview);
       setPublication(saved);
+      setRefresh(v=>v+1);
       setDirty(true);
       dialog.current?.close();
       setMessage("Publicación confirmada en Supabase. Revisión " + saved.revision + ". Guardá el borrador actualizado para volver a editar esta nota.");
@@ -102,7 +107,7 @@ function LocalWriter() {
       body.check();
       editor.commands.setContent(body, { emitUpdate: false, errorOnInvalidContent: true });
       setPublication(ref ?? { id: crypto.randomUUID(), revision: 0 });
-      setName(record.name);
+
       setDraft({ ...blank, title: d.title, category: d.category, topic: d.topic, summary: d.summary });
       setDirty(false);
       setMessage("Borrador abierto.");
@@ -110,13 +115,25 @@ function LocalWriter() {
       setMessage("No se pudo abrir el archivo. Elegí un borrador .argpost.json guardado con este editor.");
     }
   }
+  function openLive(note?: RemoteNote) {
+    if (!editor || (dirty && !window.confirm("¿Reemplazar los cambios sin guardar?"))) return;
+    const next = note || blank;
+    editor.commands.setContent(next.body, { emitUpdate: false });
+    setDraft({title:next.title,summary:next.summary,category:next.category,topic:next.topic,cover:"",body:next.body});
+    setPublication(note ? {id:note.id,revision:note.revision} : {id:crypto.randomUUID(),revision:0});
+    setDirty(false);
+    setMessage(note ? "Versión publicada abierta para editar." : "Nuevo borrador.");
+    document.getElementById("draft-title")?.focus();
+  }
   return <main className="local-sheet">
     <header className="local-masthead">Argentina Post</header>
     <h1>Editor local</h1>
-    <p>Escribí sin conexión. Guardá el borrador en un archivo antes de cerrar.</p>
+    <CreatorPanel profile={profile} onProfile={setProfile} onOpen={openLive} onNew={()=>openLive()} refresh={refresh}
+      onRemove={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/>
+    {profile && <><p>Escribí sin conexión. Guardá el borrador en un archivo antes de cerrar.</p>
     <div className="local-fields">
-      <label>Nombre de autor<input value={name} onChange={e => { setName(e.target.value); changed(); }} /></label>
-      <label>Título<input value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
+
+      <label>Título<input id="draft-title" value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
       <label>Categoría<select value={draft.category} onChange={e => update({ category: e.target.value, topic: "" })}>
         <option value="">Elegí una categoría</option>
         {sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
@@ -154,6 +171,7 @@ function LocalWriter() {
       </>}
     </dialog>
     <p role="status">{message || (dirty ? "Cambios sin guardar" : "")}</p>
+    </>}
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<LocalWriter />);

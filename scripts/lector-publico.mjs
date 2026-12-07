@@ -15,7 +15,7 @@ await writeFile(out + "/index.html", `<!doctype html><html lang="es-AR"><head><m
 await writeFile(out + "/icon.svg", await readFile("app/icon.svg"));
 
 // Serve the reader shell on article navigation, including in a static-only Worker.
-await writeFile(out + "/_redirects", "/articulo/* / 200\n");
+await writeFile(out + "/_redirects", "/articulo/* / 200\n/autor/* / 200\n");
 
 // Cloudflare Pages accepts a ZIP with index.html at the root for Direct Upload.
 const assets = {};

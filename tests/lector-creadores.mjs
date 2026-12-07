@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { unzipSync, strFromU8 } from "fflate";
+import { chromium } from "playwright-core";
+
+const files = unzipSync(await readFile("public/descargas/lector-pages.zip"));
+const origin = "http://127.0.0.1:3003";
+const profile = {
+  id: "9c5593c3-cb67-4cca-9d6b-410becaa574d",
+  name: "Admin",
+  bio: "Anuncios del diario",
+  avatar: "Sol",
+  is_admin: true,
+};
+const story = {
+  id: "1a027efc-21ec-49de-a00e-6fceae4e4979",
+  author_id: profile.id,
+  author_name: profile.name,
+  is_admin: true,
+  title: "Nueva edición",
+  summary: "Novedades",
+  category: "historia",
+  topic: "Memoria",
+  published_at: "2026-12-07T12:00:00Z",
+  body: {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "Ya está disponible." }],
+      },
+    ],
+  },
+  likes: 0,
+};
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+});
+try {
+  for (const width of [390, 1366]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+    const page = await ctx.newPage();
+    let token;
+    await page.route("**/*", async (route) => {
+      const req = route.request(),
+        url = new URL(req.url());
+      if (url.origin === origin) {
+        const name = url.pathname.slice(1);
+        const asset = files[name] ? name : "index.html";
+        if (asset === "index.html" && name)
+          assert(
+            strFromU8(files._redirects).includes(
+              "/" + name.split("/")[0] + "/* / 200",
+            ),
+          );
+        return route.fulfill({
+          body: Buffer.from(files[asset]),
+          contentType: {
+            "index.html": "text/html",
+            "lector.js": "text/javascript",
+            "lector.css": "text/css",
+            "icon.svg": "image/svg+xml",
+          }[asset],
+        });
+      }
+      if (url.pathname.endsWith("/post_profiles")) {
+        assert.equal(url.searchParams.get("id"), "eq." + profile.id);
+        return route.fulfill({ json: [profile] });
+      }
+      if (url.pathname.endsWith("/post_reader")) {
+        if (url.searchParams.has("author_id"))
+          assert.equal(url.searchParams.get("author_id"), "eq." + profile.id);
+        return route.fulfill({ json: [story] });
+      }
+      assert(url.pathname.endsWith("/rpc/post_set_like"));
+      const vote = req.postDataJSON();
+      assert.equal(vote.article_id, story.id);
+      assert.match(vote.visitor_key, /^[0-9a-f]{64}$/);
+      if (token) assert.equal(vote.visitor_key, token);
+      else token = vote.visitor_key;
+      story.likes = Number(vote.liked);
+      return route.fulfill({ json: story.likes });
+    });
+    await page.goto(origin);
+    await page.getByRole("link", { name: "Admin", exact: true }).click();
+    await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    await page.getByText("Anuncios del diario").waitFor();
+    await page.getByRole("link", { name: story.title }).click();
+    await page.locator(".reader-article .official-badge").waitFor();
+    const like = page.getByRole("button", { name: /Me gusta/ });
+    await like.click();
+    await page.getByRole("button", { pressed: true, name: /1/ }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { pressed: true, name: /1/ }).click();
+    await page.getByRole("button", { pressed: false, name: /0/ }).waitFor();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await ctx.close();
+  }
+  console.log(
+    "OK: perfil público, nota, firma oficial y voto anónimo persistente en móvil y escritorio",
+  );
+} finally {
+  await browser.close();
+}
