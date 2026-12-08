@@ -1,0 +1,345 @@
+.local-sheet {
+  --editor-red: #bd101c;
+  --editor-line: #dcd8d2;
+  width: min(1120px, calc(100% - 64px));
+  margin: 0 auto;
+  padding-bottom: 64px;
+}
+.local-sheet [hidden] {
+  display: none !important;
+}
+.desk-header {
+  border-top: 5px solid var(--editor-red);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 0;
+}
+.desk-brand,
+.account-chip,
+.desk-nav,
+.heading-actions,
+.story-actions,
+.local-actions {
+  display: flex;
+  align-items: center;
+}
+.desk-brand {
+  gap: 22px;
+}
+.desk-wordmark {
+  font:
+    bold clamp(29px, 4vw, 52px)/1 Georgia,
+    serif;
+  letter-spacing: -0.075em;
+  white-space: nowrap;
+}
+.desk-wordmark span {
+  color: var(--editor-red);
+  font-style: italic;
+  margin-left: 0.07em;
+}
+.desk-label {
+  border-left: 1px solid var(--editor-line);
+  padding-left: 20px;
+  font:
+    17px Georgia,
+    serif;
+}
+.account-chip {
+  gap: 9px;
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  max-width: 32%;
+  text-align: left;
+}
+.account-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-chip .avatar,
+.account-chip img {
+  width: 38px !important;
+  height: 38px !important;
+  flex: none;
+}
+.desk-nav {
+  gap: 26px;
+  border-block: 1px solid var(--editor-line);
+}
+.desk-nav button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 13px 2px 10px;
+  font-weight: 600;
+}
+.desk-nav button[aria-current="page"] {
+  color: var(--editor-red);
+  border-bottom-color: currentColor;
+}
+.desk-nav svg {
+  width: 16px;
+  height: 16px;
+}
+.desk-section {
+  margin: 36px 0;
+  max-width: 920px;
+}
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+.section-heading h1 {
+  font:
+    700 clamp(28px, 4vw, 40px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.heading-actions,
+.local-actions,
+.story-actions {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.action-primary,
+.secondary-action,
+.icon-control,
+.story-actions button,
+.creator-panel button,
+.action-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 13px;
+  background: white;
+  border: 1px solid #c8c4bd;
+  border-radius: 4px;
+  font: 600 14px/1.3 var(--sans);
+}
+.action-primary,
+.creator-panel .primary,
+.story-actions .action-danger {
+  background: var(--editor-red);
+  color: #fff;
+  border-color: var(--editor-red);
+}
+.icon-control {
+  min-width: 38px;
+  padding: 7px;
+}
+.local-sheet button:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+.local-story {
+  border-top: 1px solid var(--editor-line);
+  max-width: 780px;
+  padding: 22px 0 24px;
+  overflow-wrap: anywhere;
+}
+.story-section {
+  font: 16px/1.4 var(--sans);
+  margin-bottom: 10px;
+}
+.story-section strong,
+.danger-link,
+.official-badge {
+  color: var(--editor-red);
+}
+.local-story h2,
+.publication-review .read-title {
+  font:
+    700 clamp(32px, 4.4vw, 54px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  color: var(--editor-red);
+  margin: 0 0 12px;
+}
+.local-story h2 button {
+  text-align: left;
+  background: none;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.story-deck {
+  font:
+    clamp(18px, 2vw, 22px)/1.45 Georgia,
+    serif;
+  margin-bottom: 14px;
+}
+.local-story time,
+.story-credit,
+.draft-hint,
+.empty-copy {
+  color: var(--muted);
+}
+.local-story time {
+  font-size: 14px;
+}
+.story-actions {
+  margin-top: 14px;
+}
+.desk-section [role="status"],
+.desk-section [role="alert"] {
+  margin: 12px 0;
+}
+[role="alert"] {
+  color: #a31922;
+}
+.local-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+.local-fields label,
+.creator-panel details label {
+  display: grid;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  min-width: 0;
+}
+.local-fields input,
+.local-fields select,
+.local-fields textarea,
+.creator-panel details input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #bbb7ae;
+  background: #fff;
+  border-radius: 3px;
+  font-weight: 400;
+}
+.composition .local-fields label:first-child,
+.local-summary {
+  grid-column: 1/-1;
+}
+#draft-title {
+  font:
+    600 clamp(23px, 3vw, 36px)/1.2 Georgia,
+    serif;
+}
+.local-actions {
+  margin: 18px 0;
+}
+.write-body {
+  font-family: Georgia, serif;
+}
+.creator-panel {
+  max-width: 720px;
+  padding: 22px 0;
+  border-top: 1px solid var(--editor-line);
+}
+.creator-panel fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.creator-panel legend {
+  font:
+    700 26px Georgia,
+    serif;
+}
+.creator-panel button,
+.creator-panel details,
+.creator-panel p {
+  margin: 5px;
+}
+.creator-panel .recovery-key,
+.creator-panel code {
+  overflow-wrap: anywhere;
+}
+.publication-review,
+.delete-dialog {
+  color: var(--ink);
+  width: min(760px, calc(100% - 28px));
+  max-height: 86vh;
+  padding: clamp(18px, 4vw, 40px);
+  border: 1px solid var(--editor-line);
+  border-top: 4px solid var(--editor-red);
+  overflow-wrap: anywhere;
+}
+.publication-review::backdrop,
+.delete-dialog::backdrop {
+  background: #18181877;
+}
+.publication-review h2,
+.delete-dialog h2 {
+  font-size: 30px;
+  margin: 0 0 16px;
+}
+.publication-review p,
+.delete-dialog p {
+  margin-bottom: 12px;
+}
+.close-reading {
+  float: right;
+  margin-left: 12px;
+}
+.publication-review .article-body {
+  border-top: 1px solid var(--editor-line);
+  margin: 18px 0;
+  padding-top: 16px;
+}
+.portal-link {
+  text-decoration: underline;
+  color: var(--editor-red);
+}
+.delete-dialog {
+  max-width: 480px;
+}
+@media (max-width: 600px) {
+  .local-sheet {
+    width: calc(100% - 32px);
+  }
+  .desk-header {
+    padding: 16px 0;
+  }
+  .desk-brand {
+    display: grid;
+    gap: 4px;
+  }
+  .desk-label {
+    border: 0;
+    padding: 0;
+    font-size: 14px;
+  }
+  .account-chip {
+    max-width: 44%;
+    font-size: 14px;
+  }
+  .desk-nav {
+    gap: 14px;
+  }
+  .desk-nav button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .desk-section {
+    margin: 24px 0;
+  }
+  .local-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heading-actions button,
+  .story-actions button {
+    min-height: 42px;
+  }
+}

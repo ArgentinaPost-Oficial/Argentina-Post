@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { avatarNames, localDate } from "@/lib/catalog";
-import { type Draft } from "@/lib/document";
+import { avatarNames } from "@/lib/catalog";
 import {
   type Creator,
   CreatorPicture,
   Official,
   randomKey,
 } from "@/components/CreatorIdentity";
-import { authorClient, authorSession, type Publication } from "./publish";
+import { authorClient, authorSession } from "./publish";
 
 const cache = "argentina-post.profile.v1";
 export function cachedProfile(): Creator | null {
@@ -17,9 +16,6 @@ export function cachedProfile(): Creator | null {
     return null;
   }
 }
-type Summary = Publication & { title: string; published_at: string };
-export type RemoteNote = Draft & Summary;
-
 async function smallPicture(file: File) {
   const bitmap = await createImageBitmap(file);
   try {
@@ -50,17 +46,11 @@ async function smallPicture(file: File) {
 export function CreatorPanel({
   profile,
   onProfile,
-  onOpen,
-  onRemove,
-  onNew,
-  refresh,
+  onRegistered,
 }: {
   profile: Creator | null;
   onProfile: (p: Creator | null) => void;
-  onOpen: (note: RemoteNote) => void;
-  onRemove: (id: string) => void;
-  onNew: () => void;
-  refresh: number;
+  onRegistered: () => void;
 }) {
   const [editing, setEditing] = useState(false),
     [name, setName] = useState(profile?.name || "");
@@ -69,10 +59,6 @@ export function CreatorPanel({
   const [code, setCode] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
-  const [notes, setNotes] = useState<Summary[]>([]),
-    [page, setPage] = useState(0),
-    [version, setVersion] = useState(0);
-  const perPage = 10;
   function accept(p: Creator | null) {
     if (p) localStorage.setItem(cache, JSON.stringify(p));
     else localStorage.removeItem(cache);
@@ -123,29 +109,6 @@ export function CreatorPanel({
       active = false;
     };
   }, []);
-  useEffect(() => {
-    let active = true;
-    if (!profile) return;
-    void authorClient()
-      .from("post_publications")
-      .select("id,revision,title,published_at")
-      .eq("author_id", profile.id)
-      .order("published_at", { ascending: false })
-      .order("id")
-      .range(page * perPage, (page + 1) * perPage)
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          setNotice("No se pudo cargar la lista de publicaciones.");
-          return;
-        }
-        if (!data.length && page > 0) setPage(page - 1);
-        else setNotes(data);
-      });
-    return () => {
-      active = false;
-    };
-  }, [profile?.id, refresh, page, version]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setNotice("");
@@ -177,7 +140,7 @@ export function CreatorPanel({
     if (error) throw error;
     accept((Array.isArray(data) ? data[0] : data) as Creator);
     setEditing(false);
-    if (key) setCode(key);
+    if (key) {setCode(key); onRegistered();}
     setNotice(
       key
         ? "Cuenta creada. Guardá tu código de recuperación en un lugar privado."
@@ -202,40 +165,6 @@ export function CreatorPanel({
     accept(row.data as Creator);
     setCode("");
     setNotice("Cuenta recuperada.");
-  }
-  async function open(note: Summary) {
-    const row = await authorClient()
-      .from("post_publications")
-      .select("*")
-      .eq("id", note.id)
-      .eq("author_id", profile!.id)
-      .single()
-      .throwOnError();
-    onOpen({ ...row.data, cover: "" } as RemoteNote);
-  }
-  async function remove(note: Summary) {
-    if (
-      !window.confirm(
-        "¿Eliminar «" +
-          note.title +
-          "» del diario? También se eliminarán sus likes.",
-      )
-    )
-      return;
-    const res = await authorClient()
-      .from("post_publications")
-      .delete()
-      .eq("id", note.id)
-      .eq("author_id", profile!.id)
-      .eq("revision", note.revision)
-      .select("id")
-      .maybeSingle();
-    setVersion((v) => v + 1);
-    if (res.error) throw res.error;
-    if (!res.data)
-      throw Error("La nota cambió o ya fue retirada. Revisá la lista.");
-    onRemove(note.id);
-    setNotice("Publicación eliminada.");
   }
   return (
     <section className="creator-panel" aria-label="Cuenta de creador">
@@ -338,42 +267,6 @@ export function CreatorPanel({
               <code className="recovery-key">{code}</code>{" "}
               <button onClick={() => setCode("")}>Ocultar</button>
             </div>
-          )}
-          <h2>Mis publicaciones</h2>
-          <button onClick={onNew}>Nueva nota</button>{" "}
-          <button onClick={() => setVersion((v) => v + 1)}>
-            Actualizar lista
-          </button>
-          {!notes.length && <p>Sin publicaciones para mostrar.</p>}
-          <ul>
-            {notes.slice(0, perPage).map((n) => (
-              <li key={n.id}>
-                <strong>{n.title}</strong> ·{" "}
-                <time>{localDate(n.published_at, true)}</time>
-                <div>
-                  <button
-                    disabled={busy}
-                    onClick={() => void run(() => open(n))}
-                  >
-                    Editar
-                  </button>{" "}
-                  <button
-                    disabled={busy}
-                    onClick={() => void run(() => remove(n))}
-                  >
-                    Eliminar
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {page > 0 && (
-            <button onClick={() => setPage(page - 1)}>
-              Anteriores en la lista
-            </button>
-          )}
-          {notes.length > perPage && (
-            <button onClick={() => setPage(page + 1)}>Ver más</button>
           )}
         </>
       )}

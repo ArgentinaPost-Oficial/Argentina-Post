@@ -6,8 +6,10 @@ import { extensions } from "@/components/editor/extensions";
 import { blank, type Draft } from "@/lib/document";
 import { section, sections, slugify, uuidPattern } from "@/lib/catalog";
 
-import { cachedProfile, CreatorPanel, type RemoteNote } from "./CreatorPanel";
-import { type Creator } from "@/components/CreatorIdentity";
+import { cachedProfile, CreatorPanel } from "./CreatorPanel";
+import { PublishedNotes, type RemoteNote } from "./PublishedNotes";
+import { BookOpen, PenLine, UserRound } from "lucide-react";
+import { type Creator, CreatorPicture } from "@/components/CreatorIdentity";
 import { Body } from "@/components/Body";
 import { prepareNote, publishNote, type Publication } from "./publish";
 
@@ -17,7 +19,7 @@ const format = "argentina-post/borrador-local/1";
 
 function LocalWriter() {
   const [profile,setProfile] = useState<Creator|null>(cachedProfile);
-  const [refresh,setRefresh] = useState(0);
+  const [view,setView] = useState<"notes"|"write"|"profile">("notes");
   const name = profile?.name || "";
   const [draft, setDraft] = useState<Draft>(blank);
   const [message, setMessage] = useState("");
@@ -67,10 +69,12 @@ function LocalWriter() {
     try {
       const saved = await publishNote(publication, preview);
       setPublication(saved);
-      setRefresh(v=>v+1);
+
       setDirty(true);
       dialog.current?.close();
-      setMessage("Publicación confirmada en Supabase. Revisión " + saved.revision + ". Guardá el borrador actualizado para volver a editar esta nota.");
+      setMessage(publication.revision
+        ? "Publicación actualizada. Conserva el mismo enlace y sus likes."
+        : "Artículo publicado. Ya podés abrirlo desde Mis publicaciones.");
     } catch (err) {
       setPublishError(err instanceof Error ? err.message : "No se pudo confirmar la publicación.");
     } finally {
@@ -110,6 +114,7 @@ function LocalWriter() {
 
       setDraft({ ...blank, title: d.title, category: d.category, topic: d.topic, summary: d.summary });
       setDirty(false);
+      setView("write");
       setMessage("Borrador abierto.");
     } catch {
       setMessage("No se pudo abrir el archivo. Elegí un borrador .argpost.json guardado con este editor.");
@@ -123,14 +128,30 @@ function LocalWriter() {
     setPublication(note ? {id:note.id,revision:note.revision} : {id:crypto.randomUUID(),revision:0});
     setDirty(false);
     setMessage(note ? "Versión publicada abierta para editar." : "Nuevo borrador.");
-    document.getElementById("draft-title")?.focus();
+    setView("write");
+    requestAnimationFrame(()=>document.getElementById("draft-title")?.focus());
   }
   return <main className="local-sheet">
-    <header className="local-masthead">Argentina Post</header>
-    <h1>Editor local</h1>
-    <CreatorPanel profile={profile} onProfile={setProfile} onOpen={openLive} onNew={()=>openLive()} refresh={refresh}
-      onRemove={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/>
-    {profile && <><p>Escribí sin conexión. Guardá el borrador en un archivo antes de cerrar.</p>
+    <header className="desk-header">
+      <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">Editor local</span></div>
+      {profile && <button className="account-chip" aria-label={"Mi perfil, "+profile.name} onClick={()=>setView("profile")}>
+        <CreatorPicture name={profile.name} avatar={profile.avatar}/><strong>{profile.name}</strong></button>}
+    </header>
+    {profile && <nav className="desk-nav" aria-label="Secciones del editor">
+      <button aria-current={view==="notes"?"page":undefined} onClick={()=>setView("notes")}><BookOpen/>Publicaciones</button>
+      <button aria-current={view==="write"?"page":undefined} onClick={()=>setView("write")}><PenLine/>Redacción</button>
+      <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
+    </nav>}
+    <div className="desk-section" hidden={!!profile && view!=="profile"}>
+      {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
+      <CreatorPanel profile={profile} onProfile={setProfile} onRegistered={()=>setView("profile")}/>
+    </div>
+    {profile && view==="notes" && <div className="desk-section"><PublishedNotes author={profile.id} name={profile.name}
+      onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
+    {profile && <section className="desk-section composition" hidden={view!=="write"} aria-labelledby="compose-heading">
+    <div className="section-heading"><h1 id="compose-heading">{publication.revision ? "Editar publicación" : "Redacción"}</h1>
+      <button className="secondary-action" onClick={()=>picker.current?.click()}>Abrir borrador</button></div>
+    <p className="draft-hint">{publication.revision ? "Al relanzar, la versión editada reemplaza a la que está en el portal." : "Podés escribir sin conexión y guardar el borrador en tu computadora."}</p>
     <div className="local-fields">
 
       <label>Título<input id="draft-title" value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
@@ -146,32 +167,31 @@ function LocalWriter() {
     </div>
     <div className="editor-shell">{editor && <Toolbar editor={editor} />}<EditorContent editor={editor} /></div>
     <div className="local-actions">
-      <button className="btn primary" type="button" onClick={download}>Guardar borrador</button>
-      <button className="btn outline" type="button" onClick={() => picker.current?.click()}>Abrir borrador</button>
-      <button className="btn outline" type="button" onClick={review}>{publication.revision ? "Revisar corrección" : "Publicar"}</button>
+      <button className="secondary-action" type="button" onClick={download}>Guardar borrador</button>
+      <button className="action-primary" type="button" onClick={review}>{publication.revision ? "Relanzar" : "Publicar artículo"}</button>
       <input hidden type="file" accept=".json" ref={picker} onChange={e => { void restore(e.target.files?.[0]); e.target.value = ""; }} />
     </div>
     <dialog className="publication-review" ref={dialog} aria-labelledby="review-title"
       onCancel={e => { if (inFlight.current) e.preventDefault(); }} onClose={() => setPreview(null)}>
       {preview && <>
         <h2 id="review-title">{publication.revision ? "Revisar corrección" : "Revisar publicación"}</h2>
-        <p>{section(preview.category)?.name} · {preview.topic}</p>
-        <h3>{preview.title}</h3>
-        <p>Por {preview.author_name}</p>
-        <p>{preview.summary}</p>
+        <p className="story-section"><strong>{section(preview.category)?.name}</strong> · {preview.topic}</p>
+        <h3 className="read-title">{preview.title}</h3>
+        <p className="story-deck">{preview.summary}</p>
+        <p className="story-credit">Por {preview.author_name}</p>
         <Body doc={preview.body} />
-        <p>Al confirmar, esta copia será pública. Tu sesión de autor se guarda en este navegador.</p>
+        <p>{publication.revision ? "Se actualizará la nota publicada y conservará su enlace y sus likes." : "Al confirmar, esta nota será pública en Argentina Post."}</p>
         {publishError && <p role="alert">{publishError}</p>}
         <div className="local-actions">
           <button className="btn primary" type="button" disabled={sending} onClick={confirmPublication}>
-            {sending ? "Enviando…" : "Confirmar publicación"}
+            {sending ? "Enviando…" : publication.revision ? "Confirmar relanzamiento" : "Confirmar publicación"}
           </button>
           <button className="btn outline" type="button" disabled={sending} onClick={() => dialog.current?.close()}>Volver al borrador</button>
         </div>
       </>}
     </dialog>
     <p role="status">{message || (dirty ? "Cambios sin guardar" : "")}</p>
-    </>}
+    </section>}
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<LocalWriter />);
