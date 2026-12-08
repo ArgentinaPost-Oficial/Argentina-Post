@@ -15,6 +15,7 @@ import { type Creator, CreatorPicture } from "@/components/CreatorIdentity";
 import { Body } from "@/components/Body";
 import { prepareNote, publishNote, type Publication } from "./publish";
 
+import { ThemeSwitch } from "./ThemeSwitch";
 import { EditorUpdate } from "./EditorUpdate";
 import { listDrafts, readDraft, storeDraft, type DeviceDraft, type DraftEntry } from "./deviceDrafts";
 
@@ -210,9 +211,10 @@ function LocalWriter() {
   return <main className="local-sheet">
     <header className="desk-header">
       <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">{webEditor ? "Editor" : "Editor local"}</span></div>
+      <div className="desk-utilities"><ThemeSwitch/>
       {profile && <button className="account-chip" aria-label={"Mi perfil, "+profile.name} onClick={()=>setView("profile")}>
         <CreatorPicture name={profile.name} avatar={profile.avatar}/><strong>{profile.name}</strong></button>}
-    </header>
+    </div></header>
     {webEditor && <EditorUpdate save={()=>pending.current} enabled={!!profile && ownerReady===profile.id && view==="write" && !preview && !sending} />}
     {webEditor && !profile && <p>¿Ya publicaste con el editor descargable? Elegí «Recuperar mi cuenta» y usá tu código privado.</p>}
     {profile && (!webEditor || ownerReady===profile.id) && <nav className="desk-nav" aria-label="Secciones del editor">

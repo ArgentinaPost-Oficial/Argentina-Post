@@ -532,3 +532,19 @@ html:has(.local-sheet) {
   display: block;
   margin-top: 6px;
 }
+
+.desk-utilities {display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;max-width:45%}
+.desk-utilities .account-chip {max-width:100%;min-width:0}
+.theme-switch {flex:none}
+html[data-editor-theme=dark] {color-scheme:dark;--ink:#f5f0e9;--muted:#b9b5ae;--red:#ff9196;--line:#514f50;--pale:#2d2b2c;--ink-panel-bg:#2b282a;background:#191819}
+html[data-editor-theme=dark] body {background:#191819}
+[data-editor-theme=dark] .local-sheet {--editor-line:var(--line);--editor-red:var(--red)}
+[data-editor-theme=dark] :is(.toolbar,.creator-profile-card,.creator-photo-settings,.creator-notice,.creator-recovery-key,.publication-review,.delete-dialog,.resize-handle) {background:#292729;color:var(--ink)}
+[data-editor-theme=dark] .local-sheet :is(input,select,textarea,.secondary-action,.icon-control,.creator-panel button,.story-actions button) {background-color:#302e30;color:var(--ink);border-color:var(--line)}
+[data-editor-theme=dark] .local-sheet :is(.action-primary,.creator-panel .primary,.story-actions .action-danger,.btn.primary) {background:#ac2839;border-color:#c44955;color:white}
+[data-editor-theme=dark] .creator-profile-bio {color:var(--muted)}
+[data-editor-theme=dark] :is(.official-badge,[role=alert]) {color:#ffabb0}
+[data-editor-theme=dark] .tool-row :is(button:hover,.pressed) {background:#48363a}
+[data-editor-theme=dark] :is(.write-body,.article-body) mark {color:#202020}
+[data-editor-theme=dark] :is(.write-body,.article-body) span[style*="color:"]:not(mark span) {background:#fff}
+[data-editor-theme=dark] :is(.write-body,.article-body) :is(th,pre,code) {background:#302e30;color:var(--ink)}

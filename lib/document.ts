@@ -28,6 +28,12 @@ export const blank: Draft = {
 export const fontFamilies = [
   "Spectral",
   "Source Sans 3",
+  "Lora",
+  "Playfair Display",
+  "Crimson Text",
+  "DM Sans",
+  "Barlow Condensed",
+  "IBM Plex Mono",
   "Georgia",
   "Arial",
   "monospace",

@@ -1828,3 +1828,11 @@ textarea {
   gap: 8px;
   justify-content: space-between;
 }
+
+.ink-panel {display:grid;justify-items:start;gap:8px;margin:8px 0 3px;padding:12px;max-width:380px;border:1px solid var(--line);border-radius:5px;background:var(--ink-panel-bg,#fff);font-size:13px}
+.ink-heading {display:flex;align-items:center;justify-content:space-between;width:100%}
+.ink-panel button {border:1px solid var(--line);border-radius:4px;padding:4px 8px;background:transparent}
+.ink-grid {display:grid;grid-template-columns:repeat(6,28px);gap:5px}
+.ink-grid button {height:28px;border-color:#8888}
+.ink-pairs {display:flex;gap:6px}
+.ink-panel label {display:flex;gap:8px;align-items:center}

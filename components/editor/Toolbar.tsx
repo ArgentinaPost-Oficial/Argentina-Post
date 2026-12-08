@@ -19,9 +19,8 @@ import {
   Redo2,
   Minus,
   Table2,
-  Highlighter,
-  Baseline,
 } from "lucide-react";
+import { InkPalette } from "./InkPalette";
 import { fontFamilies, fontSizes, safeLink } from "@/lib/document";
 export function Toolbar({ editor }: { editor: Editor }) {
   const [link, setLink] = useState(false),
@@ -95,7 +94,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
           onChange={(e) => chain().setFontFamily(e.target.value).run()}
         >
           {fontFamilies.map((f) => (
-            <option key={f}>{f}</option>
+            <option style={{fontFamily:f}} key={f}>{f}</option>
           ))}
         </select>
         <select
@@ -135,31 +134,6 @@ export function Toolbar({ editor }: { editor: Editor }) {
           <Strikethrough />,
           () => chain().toggleStrike().run(),
           editor.isActive("strike"),
-        )}
-        <label className="color-tool" title="Color de letra">
-          <Baseline />
-          <input
-            aria-label="Color de letra"
-            type="color"
-            value={editor.getAttributes("textStyle").color || "#202020"}
-            onChange={(e) => chain().setColor(e.target.value).run()}
-          />
-        </label>
-        <label className="color-tool" title="Resaltado">
-          <Highlighter />
-          <input
-            type="color"
-            aria-label="Color de resaltado"
-            value={editor.getAttributes("highlight").color || "#fff0a3"}
-            onChange={(e) =>
-              chain().setHighlight({ color: e.target.value }).run()
-            }
-          />
-        </label>
-        {button(
-          "Quitar resaltado",
-          <span className="remove-highlight">×</span>,
-          () => chain().unsetHighlight().run(),
         )}
         <span className="tool-sep" />
         {button(
@@ -208,6 +182,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
           chain().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
         )}
       </div>
+      <InkPalette editor={editor} />
       {link && (
         <form
           className="toolbar-input"
