@@ -1,3 +1,4 @@
+import {prepareVideo} from "@/lib/portableVideo";
 import { useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ImagePlus } from "lucide-react";
@@ -36,27 +37,29 @@ async function compress(file: File) {
 
 export function InsertImage({ editor }: { editor: Editor }) {
   const picker = useRef<HTMLInputElement>(null);
+  const videoPicker=useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function insert(file: File) {
+  async function insert(file: File, video=false) {
     const doc = editor.state.doc;
     setBusy(true);
     setError("");
     try {
-      if (figures(editor.getJSON()).length >= imageLimit)
+      if(video && figures(editor.getJSON()).some(n=>n.attrs?.kind==="video"))throw Error("Podés agregar un video por publicación.");
+      if (!video && figures(editor.getJSON()).filter(n=>n.attrs?.kind!=="video").length >= imageLimit)
         throw Error(
           "Podés agregar hasta " + imageLimit + " imágenes por nota.",
         );
-      const src = await compress(file);
+      const src = video?await prepareVideo(file):await compress(file);
       if (editor.isDestroyed || editor.state.doc !== doc)
         throw Error(
           "La nota cambió mientras se preparaba la imagen. Volvé a insertarla.",
         );
-      editor
-        .chain()
-        .focus()
-        .insertContent({ type: "media", attrs: { kind: "image", src } })
-        .run();
+      const media={type:"media",attrs:{kind:video?"video":"image",src}};
+      const selection=editor.state.selection;
+      const chain=editor.chain().focus();
+      if("node" in selection)chain.insertContentAt(selection.to,media).run();
+      else chain.insertContent(media).run();
     } catch (cause) {
       setError(
         cause instanceof Error && cause.name === "Error"
@@ -90,6 +93,7 @@ export function InsertImage({ editor }: { editor: Editor }) {
           if (file) void insert(file);
         }}
       />
+      <button type="button" className="secondary-action" disabled={busy} onClick={()=>videoPicker.current?.click()}>Añadir video</button><small>MP4 o WebM · hasta 3 min y 12 MB</small><input hidden ref={videoPicker} aria-label="Archivo de video" type="file" accept="video/mp4,video/webm" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void insert(file,true)}}/>
       {error && <span role="alert">{error}</span>}
     </div>
   );

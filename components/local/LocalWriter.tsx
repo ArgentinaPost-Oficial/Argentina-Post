@@ -1,3 +1,4 @@
+import {isPortableVideo,checkVideoDuration} from "@/lib/portableVideo";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -119,10 +120,14 @@ function LocalWriter() {
     setDraft((previous) => ({ ...previous, ...fields }));
     changed();
   }
-  function review() {
+  async function review() {
     if (!editor) return;
     try {
-      setPreview(prepareNote({ ...draft, body: editor.getJSON() }, name));
+      const note=prepareNote({ ...draft, body: editor.getJSON() }, name);
+      const videos=figures(note.body).filter(n=>n.attrs?.kind==="video");
+      if(videos.length>1)throw Error("Podés agregar un video por publicación.");
+      for(const n of videos)await checkVideoDuration(n.attrs!.src);
+      setPreview(note);
       setPublishError("");
       dialog.current?.showModal();
     } catch (err) {
@@ -178,7 +183,7 @@ function LocalWriter() {
           !Number.isSafeInteger(ref.revision) || ref.revision < 0)) throw Error();
       const body = editor.schema.nodeFromJSON(d.body);
       const images = figures(body.toJSON());
-      if (images.length > imageLimit || images.some(n => n.attrs?.kind !== "image" || !isPortableImage(n.attrs?.src)))
+      if (images.filter(n=>n.attrs?.kind!=="video").length > imageLimit || images.filter(n=>n.attrs?.kind==="video").length>1 || images.some(n => n.attrs?.kind==="video" ? !isPortableVideo(n.attrs.src) : !isPortableImage(n.attrs?.src)))
         throw Error();
       body.check();
       editor.commands.setContent(body, { emitUpdate: false, errorOnInvalidContent: true });

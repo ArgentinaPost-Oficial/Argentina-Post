@@ -30,5 +30,9 @@ export async function articleFonts() {
       );
     }),
   );
+  const heavy=await readFile("node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2");
+  faces.push("@font-face{font-family:Pared;font-weight:800;font-display:swap;src:url(data:font/woff2;base64,"+heavy.toString("base64")+")}");
+  const grain=await readFile("design/portadas/grano.png");
+  faces.push(":root{--paper-grain:url(data:image/png;base64,"+grain.toString("base64")+")}");
   return faces.join("\n");
 }

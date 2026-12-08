@@ -1,3 +1,4 @@
+import { isPortableVideo } from "./portableVideo";
 import { section, uuidPattern } from "./catalog";
 import { isPortableImage, imageLimit } from "./portableImage";
 export type Attrs = Record<string, any>;
@@ -145,6 +146,7 @@ export function normalizeBody(input: unknown, portable = false): DocNode {
       attrs: Attrs = {};
     if (n.type === "media") {
       let src = safeMedia(a.src);
+      if (portable && a.kind === "video" && isPortableVideo(a.src)) src=a.src;
       if (portable && a.kind !== "video" && isPortableImage(a.src)) {
         if (++images > imageLimit) throw Error("Podés agregar hasta " + imageLimit + " imágenes por nota.");
         src = a.src;

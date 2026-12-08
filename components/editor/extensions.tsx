@@ -100,10 +100,10 @@ function Figure({
           aria-label="Subir bloque"
           onClick={() => move(-1)}
         >
-          <ArrowUp size={15} />
+          <ArrowUp size={15} /> Subir
         </button>
         <button type="button" aria-label="Bajar bloque" onClick={() => move(1)}>
-          <ArrowDown size={15} />
+          <ArrowDown size={15} /> Bajar
         </button>
         <label>
           Ancho{" "}
@@ -117,15 +117,9 @@ function Figure({
           />
           {a.width}%
         </label>
-        <select
-          aria-label="Alineación del medio"
-          value={a.align}
-          onChange={(e) => updateAttributes({ align: e.target.value })}
-        >
-          <option value="left">Izquierda</option>
-          <option value="center">Centro</option>
-          <option value="right">Derecha</option>
-        </select>
+        <div role="group" aria-label="Alineación del medio">{[["left","Izquierda"],["center","Centrar"],["right","Derecha"]].map(([align,label])=><button key={align} type="button" aria-pressed={a.align===align} onClick={()=>updateAttributes({align})}>{label}</button>)}</div>
+        <button type="button" disabled={a.width<=20} onClick={()=>updateAttributes({width:Math.max(20,a.width-10)})}>Achicar</button>
+        <button type="button" disabled={a.width>=100} onClick={()=>updateAttributes({width:Math.min(100,a.width+10)})}>Agrandar</button>
         <button type="button" aria-label="Quitar medio" onClick={deleteNode}>
           <Trash2 size={14} />
         </button>

@@ -1,3 +1,4 @@
+import {isPortableVideo} from "@/lib/portableVideo";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { excerpt, treeText, figures, validateDraft, type Draft } from "@/lib/document";
 import { isPortableImage } from "@/lib/portableImage";
@@ -8,8 +9,8 @@ export type Publication = { id: string; revision: number };
 export function prepareNote(draft: Draft, name: string) {
   const author_name = name.trim();
   if (!author_name) throw Error("Ingresá tu nombre de autor.");
-  if (figures(draft.body).some(n => n.attrs?.kind !== "image" || !isPortableImage(n.attrs?.src)))
-    throw Error("Volvé a insertar la imagen desde un archivo JPG, PNG o WebP.");
+  if (figures(draft.body).some(n => n.attrs?.kind === "video" ? !isPortableVideo(n.attrs.src) : !isPortableImage(n.attrs?.src)))
+    throw Error("Volvé a insertar el archivo multimedia.");
   const note = validateDraft(draft, true, true);
   if (!treeText(note.body).trim()) throw Error("Escribí al menos una línea de texto en el cuerpo de la nota.");
   return {
@@ -62,6 +63,14 @@ function canonical(value: unknown): string {
 export async function publishNote(ref: Publication, note: ReturnType<typeof prepareNote>): Promise<Publication> {
   if (!navigator.onLine) throw Error("Estás sin conexión. Podés guardar el borrador y publicar cuando vuelvas a conectarte.");
   const { db } = await authorSession();
+  const cover=figures(note.body).find(n=>n.attrs?.kind==="image");
+  let thumbnail="";
+  if(cover){
+    const img=new Image();img.src=cover.attrs!.src;await img.decode();
+    const canvas=document.createElement("canvas");canvas.width=Math.min(480,img.naturalWidth);canvas.height=Math.max(1,Math.round(canvas.width*img.naturalHeight/img.naturalWidth));
+    canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);thumbnail=canvas.toDataURL("image/jpeg",0.68);
+  }
+  note={...note,body:{...note.body,...{thumbnail}}};
   const table = db.from("post_publications");
   const change = ref.revision === 0
     ? table.insert({ ...note, id: ref.id })

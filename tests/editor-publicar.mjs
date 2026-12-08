@@ -113,15 +113,23 @@ try {
   assert.equal(await image.evaluate(el=>el.naturalWidth),1600);
   await page.getByLabel("Epígrafe").fill("Plaza del barrio");
   await page.getByLabel("Texto alternativo").fill("Vista de la plaza");
-  await page.getByLabel("Alineación del medio").selectOption("center");
+  await page.getByRole("button",{name:"Centrar",exact:true}).last().click();
   await page.getByLabel("Ancho del medio").fill("65");
+  await page.getByRole("button",{name:"Achicar",exact:true}).click();
+  assert.equal(await page.getByLabel("Ancho del medio").inputValue(),"55");
+  await page.getByRole("button",{name:"Agrandar",exact:true}).click();
+  const video=page.getByLabel("Archivo de video");
+  await video.setInputFiles("tests/fixtures/ap-long.webm");
+  await page.getByRole("alert").filter({hasText:"3 minutos"}).waitFor();
+  await video.setInputFiles("tests/fixtures/ap-limit.webm");
+  await page.locator(".editable-figure video").waitFor();
   const backup = page.waitForEvent("download");
   await page.getByRole("button",{name:"Guardar borrador"}).click();
   const offline = JSON.parse(await readFile(await (await backup).path(),"utf8"));
-  const photo=offline.draft.body.content.find(n=>n.type==="media");
+  const photo=offline.draft.body.content.find(n=>n.type==="media" && n.attrs.kind==="image");
   assert.equal(photo.attrs.width,65);
   assert.equal(photo.attrs.align,"center");
-  await page.getByRole("button",{name:"Quitar medio"}).click();
+  await page.locator(".editable-figure").filter({has:page.locator("img")}).getByRole("button",{name:"Quitar medio"}).click();
   await page.waitForFunction(()=>!document.querySelector(".editable-figure img"));
   page.once("dialog",dialog=>dialog.accept());
   await open(offline);
@@ -133,6 +141,7 @@ try {
   assert.equal(await reviewed.getAttribute("src"),photo.attrs.src);
   assert.equal(await page.getByRole("dialog").getByText("Un párrafo de prueba.",{exact:true}).count(),2);
   const confirm = () => page.getByRole("dialog").getByRole("button",{name:/^Confirmar /}).click();
+  await page.locator("dialog video").waitFor();
   await confirm();
   await page.getByText(/Artículo publicado. Ya podés abrirlo/).waitFor();
   const download = page.waitForEvent("download");
@@ -165,7 +174,7 @@ try {
   await page.getByText("Versión publicada abierta para editar.").waitFor();
   assert.equal(await page.getByLabel("Título",{exact:true}).inputValue(),"Corrección");
   assert.equal(inserts,1);
-  const revised=saved.body.content.find(n=>n.type==="media");
+  const revised=saved.body.content.find(n=>n.type==="media" && n.attrs.kind==="image");
   assert.deepEqual(revised.attrs,photo.attrs);
   // Read this exact revised record through the distributable public reader.
   const readerZip=unzipSync(await readFile("public/descargas/lector-pages.zip"));

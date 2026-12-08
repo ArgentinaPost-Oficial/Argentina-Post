@@ -41,6 +41,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width, height: 844 } });
     const page = await ctx.newPage();
     let token;
+    const comments=[];
     await page.route("**/*", async (route) => {
       const req = route.request(),
         url = new URL(req.url());
@@ -63,6 +64,10 @@ try {
           }[asset],
         });
       }
+      if(url.hostname.startsWith("argentina-post-comentarios.")){
+        if(req.method()==="POST"){const data=req.postDataJSON();comments.unshift({seq:1,name:data.name||"Lector",body:data.body});return route.fulfill({json:{ok:true}})}
+        return route.fulfill({json:{items:comments,more:false}});
+      }
       if (url.pathname.endsWith("/post_profiles")) {
         assert.equal(url.searchParams.get("id"), "eq." + profile.id);
         return route.fulfill({ json: [profile] });
@@ -70,6 +75,7 @@ try {
       if (url.pathname.endsWith("/post_reader")) {
         if (url.searchParams.has("author_id"))
           assert.equal(url.searchParams.get("author_id"), "eq." + profile.id);
+        if(url.searchParams.get("id")?.startsWith("not.in.")||url.searchParams.get("select")?.startsWith("id,src:"))return route.fulfill({json:[]});
         const onProfile = url.searchParams.has("author_id");
         return route.fulfill({ json: onProfile ? [story, {
           ...story, id: "0f693262-8236-4e36-9fc7-73c053a1d6fd", title: "Historias de la ciudad",
@@ -99,6 +105,10 @@ try {
       await page.screenshot({path: process.env.EDITOR_SCREENSHOTS + "/perfil-publico-" + width + ".png"});
     await page.getByRole("link", { name: story.title }).click();
     await page.locator(".mesa-layout aside .official-badge").waitFor();
+    await page.getByLabel("Tu comentario").fill("Una lectura interesante.");
+    await page.getByRole("button",{name:"Publicar comentario"}).click();
+    await page.getByText("Una lectura interesante.",{exact:true}).waitFor();
+    await page.getByRole("button",{name:/Compartir publicación/}).waitFor();
     const like = page.getByRole("button", { name: /Me gusta/ });
     await like.click();
     await page.getByRole("button", { pressed: true, name: /1/ }).waitFor();
