@@ -41,7 +41,7 @@ Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudf
 
 ## Prueba del editor local
 
-Podés [descargar el editor portátil](https://github.com/ArgentinaPost-Oficial/Argentina-Post/raw/refs/heads/main/public/descargas/editor-local.zip). Con las dependencias del proyecto instaladas, ejecutá `npm run editor:local` para generar `public/descargas/editor-local.zip`. Descomprimí el ZIP y abrí el HTML en tu navegador. Podés escribir sin conexión, guardar una nota de texto con formato en un archivo `.argpost.json` y volver a abrirla. El nombre de autor se guarda dentro del borrador. Esta primera prueba usa guardado manual.
+Podés [descargar el editor portátil](https://github.com/ArgentinaPost-Oficial/Argentina-Post/raw/refs/heads/main/public/descargas/editor-local.zip). Con las dependencias del proyecto instaladas, ejecutá `npm run editor:local` para generar `public/descargas/editor-local.zip`. Descomprimí el ZIP y abrí el HTML en tu navegador. Podés escribir sin conexión, añadir hasta seis imágenes JPG, PNG o WebP de hasta 12 MB cada una y guardar el texto con sus fotos en un archivo `.argpost.json` y volver a abrirla. Las fotos se comprimen en el navegador y se publican junto con el cuerpo de la nota en Supabase. La portada solo descarga los resúmenes. En el editor podés mover las fotos, cambiar su ancho y añadir un epígrafe y texto alternativo. El nombre de autor se guarda dentro del borrador. Esta primera prueba usa guardado manual.
 
 ## Editor e importaciones
 

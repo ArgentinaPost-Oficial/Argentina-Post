@@ -74,7 +74,7 @@ function Reader() {
         });
         if (!res.ok) throw Error();
         const rows: Story[] = await res.json();
-        if (articleId && rows[0]) rows[0].body = normalizeBody(rows[0].body);
+        if (articleId && rows[0]) rows[0].body = normalizeBody(rows[0].body, true);
         setStories(rows);
         if(!authorId) document.title = [articleId ? rows[0]?.title || "Nota no disponible" : section(category)?.name || "Portada", "Argentina Post"].join(" · ");
       } catch { if (!controller.signal.aborted) setFailed(true); }

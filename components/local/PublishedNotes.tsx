@@ -77,7 +77,7 @@ export function PublishedNotes({
         .throwOnError();
       const full = {
         ...data,
-        body: normalizeBody(data.body),
+        body: normalizeBody(data.body, true),
         cover: "",
       } as RemoteNote;
       if (edit) onEdit(full);

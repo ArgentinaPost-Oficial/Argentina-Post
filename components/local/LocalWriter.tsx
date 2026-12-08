@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Toolbar } from "@/components/editor/Toolbar";
 import { extensions } from "@/components/editor/extensions";
-import { blank, type Draft } from "@/lib/document";
+import { InsertImage } from "./InsertImage";
+import { blank, figures, type Draft } from "@/lib/document";
+import { imageLimit, isPortableImage } from "@/lib/portableImage";
 import { section, sections, slugify, uuidPattern } from "@/lib/catalog";
 
 import { cachedProfile, CreatorPanel } from "./CreatorPanel";
@@ -13,8 +15,6 @@ import { type Creator, CreatorPicture } from "@/components/CreatorIdentity";
 import { Body } from "@/components/Body";
 import { prepareNote, publishNote, type Publication } from "./publish";
 
-// The portable text edition has no media server.
-const textExtensions = extensions.filter((extension) => extension.name !== "media");
 const format = "argentina-post/borrador-local/1";
 
 function LocalWriter() {
@@ -32,7 +32,7 @@ function LocalWriter() {
   const inFlight = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const editor = useEditor({
-    extensions: textExtensions,
+    extensions,
     content: blank.body,
     editorProps: { attributes: { class: "write-body", "aria-label": "Cuerpo de la nota", role: "textbox", "aria-multiline": "true" } },
     onUpdate: changed,
@@ -108,6 +108,9 @@ function LocalWriter() {
       if (ref !== undefined && (!ref || typeof ref.id !== "string" || !uuidPattern.test(ref.id) ||
           !Number.isSafeInteger(ref.revision) || ref.revision < 0)) throw Error();
       const body = editor.schema.nodeFromJSON(d.body);
+      const images = figures(body.toJSON());
+      if (images.length > imageLimit || images.some(n => n.attrs?.kind !== "image" || !isPortableImage(n.attrs?.src)))
+        throw Error();
       body.check();
       editor.commands.setContent(body, { emitUpdate: false, errorOnInvalidContent: true });
       setPublication(ref ?? { id: crypto.randomUUID(), revision: 0 });
@@ -165,6 +168,7 @@ function LocalWriter() {
       </select></label>
       <label className="local-summary">Descripción breve (opcional)<textarea value={draft.summary} maxLength={450} onChange={e => update({ summary: e.target.value })} /></label>
     </div>
+    {editor && <InsertImage key={publication.id} editor={editor} />}
     <div className="editor-shell">{editor && <Toolbar editor={editor} />}<EditorContent editor={editor} /></div>
     <div className="local-actions">
       <button className="secondary-action" type="button" onClick={download}>Guardar borrador</button>

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { excerpt, validateDraft, type Draft } from "@/lib/document";
+import { excerpt, treeText, figures, validateDraft, type Draft } from "@/lib/document";
+import { isPortableImage } from "@/lib/portableImage";
 import project from "./project.json";
 
 export type Publication = { id: string; revision: number };
@@ -7,7 +8,10 @@ export type Publication = { id: string; revision: number };
 export function prepareNote(draft: Draft, name: string) {
   const author_name = name.trim();
   if (!author_name) throw Error("Ingresá tu nombre de autor.");
-  const note = validateDraft(draft, true);
+  if (figures(draft.body).some(n => n.attrs?.kind !== "image" || !isPortableImage(n.attrs?.src)))
+    throw Error("Volvé a insertar la imagen desde un archivo JPG, PNG o WebP.");
+  const note = validateDraft(draft, true, true);
+  if (!treeText(note.body).trim()) throw Error("Escribí al menos una línea de texto en el cuerpo de la nota.");
   return {
     author_name, title: note.title, summary: excerpt(note), category: note.category,
     topic: note.topic, body: note.body,

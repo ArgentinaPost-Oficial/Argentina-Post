@@ -1,4 +1,5 @@
 import { section, uuidPattern } from "./catalog";
+import { isPortableImage, imageLimit } from "./portableImage";
 export type Attrs = Record<string, any>;
 export type Mark = { type: string; attrs?: Attrs };
 export type DocNode = {
@@ -117,8 +118,9 @@ const allowed = [
   "tableCell",
   "media",
 ];
-export function normalizeBody(input: unknown): DocNode {
+export function normalizeBody(input: unknown, portable = false): DocNode {
   let size = 0;
+  let images = 0;
   function node(n: DocNode, depth: number): DocNode | null {
     if (!n || typeof n !== "object" || depth > 35 || ++size > 18000)
       throw Error("La estructura del documento es demasiado grande.");
@@ -136,7 +138,12 @@ export function normalizeBody(input: unknown): DocNode {
     const a = n.attrs || {},
       attrs: Attrs = {};
     if (n.type === "media") {
-      const src = safeMedia(a.src);
+      let src = safeMedia(a.src);
+      if (portable && a.kind !== "video" && isPortableImage(a.src)) {
+        if (++images > imageLimit) throw Error("Podés agregar hasta " + imageLimit + " imágenes por nota.");
+        src = a.src;
+      }
+
       if (!src) return null;
       return {
         type: "media",
@@ -219,7 +226,7 @@ export function excerpt(d: Draft) {
 }
 export const readingTime = (n: DocNode) =>
   Math.max(1, Math.ceil(treeText(n).trim().split(/\s+/).length / 200));
-export function validateDraft(raw: Draft, publishing: boolean): Draft {
+export function validateDraft(raw: Draft, publishing: boolean, portable = false): Draft {
   if (!raw || typeof raw !== "object") throw Error("Falta el borrador.");
   const str = (key: keyof Draft, limit: number) => {
     const v = raw[key];
@@ -233,7 +240,7 @@ export function validateDraft(raw: Draft, publishing: boolean): Draft {
     category: str("category", 80),
     topic: str("topic", 100),
     cover: safeMedia(raw.cover),
-    body: normalizeBody(raw.body),
+    body: normalizeBody(raw.body, portable),
   };
   if (publishing) {
     d.title = d.title.trim();
