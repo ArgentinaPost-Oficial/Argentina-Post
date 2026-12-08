@@ -26,7 +26,7 @@ try {
     if(url.pathname.endsWith("/rpc/post_save_profile")){
       const values=req.postDataJSON();
       profile={id:author,name:values.display_name,bio:values.description,avatar:values.picture,is_admin:false};
-      assert.match(values.recovery_key,/^[a-f0-9]{64}$/);
+      if (values.recovery_key !== null) assert.match(values.recovery_key,/^[a-f0-9]{64}$/);
       return reply(200,profile);
     }
     if(url.pathname.endsWith("/post_profiles"))return reply(200,[profile]);
@@ -53,6 +53,24 @@ try {
   await page.getByLabel("Nombre del creador").fill("Luz");
   await page.getByRole("button",{name:"Crear cuenta",exact:true}).click();
   const nav = page.getByRole("navigation",{name:"Secciones del editor"});
+  await page.getByRole("heading",{name:"Luz",exact:true}).waitFor();
+  await page.getByText("Código de recuperación (privado)",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Ocultar",exact:true}).click();
+  await page.getByText("Ver datos",{exact:true}).click();
+  await page.getByRole("button",{name:"Ver código privado"}).click();
+  await page.getByText("Código de recuperación (privado)",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Ocultar",exact:true}).click();
+  await page.getByText("Ver datos",{exact:true}).click();
+  await page.getByRole("button",{name:"Editar perfil"}).click();
+  await page.getByLabel("Descripción opcional").fill("Escribo sobre educación, cultura y la vida en los barrios.");
+  await page.getByRole("button",{name:"Guardar perfil"}).click();
+  await page.getByText("Perfil actualizado.",{exact:true}).waitFor();
+  for(const width of [1366,390]){
+    await page.setViewportSize({width,height:800});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.EDITOR_SCREENSHOTS) await page.screenshot({path:process.env.EDITOR_SCREENSHOTS+"/perfil-editor-"+width+".png"});
+  }
+  await page.setViewportSize({width:1366,height:800});
   const library = () => nav.getByRole("button",{name:"Publicaciones",exact:true}).click();
   await library();
   await page.getByRole("heading",{name:"Mis publicaciones"}).waitFor();

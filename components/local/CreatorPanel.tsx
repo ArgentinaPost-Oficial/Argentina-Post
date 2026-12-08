@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown, KeyRound, Pencil } from "lucide-react";
 import { avatarNames } from "@/lib/catalog";
 import {
   type Creator,
@@ -140,7 +141,10 @@ export function CreatorPanel({
     if (error) throw error;
     accept((Array.isArray(data) ? data[0] : data) as Creator);
     setEditing(false);
-    if (key) {setCode(key); onRegistered();}
+    if (key) {
+      setCode(key);
+      onRegistered();
+    }
     setNotice(
       key
         ? "Cuenta creada. Guardá tu código de recuperación en un lugar privado."
@@ -169,61 +173,85 @@ export function CreatorPanel({
   return (
     <section className="creator-panel" aria-label="Cuenta de creador">
       {!profile || editing ? (
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy} className="creator-edit">
           <legend>{profile ? "Editar perfil" : "Crear cuenta POST"}</legend>
-          <div className="local-fields">
-            <label>
-              Nombre del creador
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>
-              Descripción opcional
-              <textarea
-                maxLength={600}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-              />
-            </label>
-            <label>
-              Avatar
-              <select
-                value={avatar.startsWith("data:") ? "foto" : avatar}
-                onChange={(e) => setAvatar(e.target.value)}
-              >
-                <option value="">Iniciales</option>
-                {avatarNames.slice(1).map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-                {avatar.startsWith("data:") && (
-                  <option value="foto">Foto personal</option>
+          <div className="creator-edit-layout">
+            <div className="creator-photo-settings">
+              <div className="creator-portrait">
+                <CreatorPicture name={name} avatar={avatar} size={88} />
+              </div>
+              <label>
+                Avatar
+                <select
+                  value={avatar.startsWith("data:") ? "foto" : avatar}
+                  onChange={(e) => setAvatar(e.target.value)}
+                >
+                  <option value="">Iniciales</option>
+                  {avatarNames.slice(1).map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                  {avatar.startsWith("data:") && (
+                    <option value="foto">Foto personal</option>
+                  )}
+                </select>
+              </label>
+              <label>
+                Foto opcional
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file)
+                      void run(async () => setAvatar(await smallPicture(file)));
+                  }}
+                />
+              </label>
+            </div>
+            <div className="creator-edit-fields">
+              <label>
+                Nombre del creador
+                <input value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>
+                Descripción opcional
+                <textarea
+                  rows={4}
+                  maxLength={600}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+              </label>
+              <div className="creator-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => void run(save)}
+                >
+                  {profile ? "Guardar perfil" : "Crear cuenta"}
+                </button>
+                {profile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setName(profile.name);
+                      setBio(profile.bio);
+                      setAvatar(profile.avatar);
+                      setNotice("");
+                      setEditing(false);
+                    }}
+                  >
+                    Cancelar
+                  </button>
                 )}
-              </select>
-            </label>
-            <label>
-              Foto opcional
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void run(async () => setAvatar(await smallPicture(f)));
-                }}
-              />
-            </label>
+              </div>
+            </div>
           </div>
-          <CreatorPicture name={name} avatar={avatar} />
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => void run(save)}
-          >
-            {profile ? "Guardar perfil" : "Crear cuenta"}
-          </button>
-          {profile ? (
-            <button onClick={() => setEditing(false)}>Cancelar</button>
-          ) : (
-            <details>
-              <summary>Recuperar mi cuenta</summary>
+          {!profile && (
+            <details className="creator-recover">
+              <summary>
+                Recuperar mi cuenta <ChevronDown size={16} />
+              </summary>
               <label>
                 Código privado
                 <input
@@ -232,45 +260,102 @@ export function CreatorPanel({
                   onChange={(e) => setCode(e.target.value)}
                 />
               </label>
-              <button onClick={() => void run(recover)}>Recuperar</button>
+              <button type="button" onClick={() => void run(recover)}>
+                Recuperar
+              </button>
             </details>
           )}
         </fieldset>
       ) : (
-        <>
-          <CreatorPicture name={profile.name} avatar={profile.avatar} />{" "}
-          <strong>{profile.name}</strong> {profile.is_admin && <Official />}
-          <p>{profile.bio}</p>
-          <button onClick={() => setEditing(true)}>Editar perfil</button>
-          <details>
-            <summary>Datos de mi cuenta</summary>
-            <p>
-              ID del creador: <code>{profile.id}</code>
-            </p>
-            <button
-              onClick={() =>
-                void run(async () => {
-                  const { author } = await authorSession();
-                  setCode(
-                    localStorage.getItem("argentina-post.recovery." + author) ||
-                      "",
-                  );
-                })
-              }
-            >
-              Ver código privado
-            </button>
-          </details>
-          {code && (
-            <div>
-              <p>Código de recuperación (privado)</p>
-              <code className="recovery-key">{code}</code>{" "}
-              <button onClick={() => setCode("")}>Ocultar</button>
+        <div className="creator-profile-layout">
+          <div className="creator-profile-card">
+            <div className="creator-profile-heading">
+              <div className="creator-portrait">
+                <CreatorPicture
+                  name={profile.name}
+                  avatar={profile.avatar}
+                  size={88}
+                />
+              </div>
+              <div>
+                <h2>{profile.name}</h2>
+                {profile.is_admin && <Official />}
+              </div>
             </div>
-          )}
-        </>
+            {profile.bio && (
+              <p className="creator-profile-bio">{profile.bio}</p>
+            )}
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setNotice("");
+                setEditing(true);
+              }}
+            >
+              <Pencil size={15} />
+              Editar perfil
+            </button>
+          </div>
+          <aside
+            className="creator-account"
+            aria-labelledby="creator-account-title"
+          >
+            <h2 id="creator-account-title">
+              <KeyRound size={18} />
+              Datos de mi cuenta
+            </h2>
+            <p>
+              Usá tu código privado para recuperar el acceso desde otro
+              navegador.
+            </p>
+            <details>
+              <summary>
+                Ver datos <ChevronDown size={16} />
+              </summary>
+              <dl>
+                <dt>ID del creador</dt>
+                <dd>
+                  <code>{profile.id}</code>
+                </dd>
+              </dl>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const { author } = await authorSession();
+                    const key = localStorage.getItem(
+                      "argentina-post.recovery." + author,
+                    );
+                    if (key) setCode(key);
+                    else
+                      setNotice(
+                        "El código no está guardado en este navegador.",
+                      );
+                  })
+                }
+              >
+                Ver código privado
+              </button>
+            </details>
+            {code && (
+              <div className="creator-recovery-key">
+                <p>Código de recuperación (privado)</p>
+                <code>{code}</code>
+                <button type="button" onClick={() => setCode("")}>
+                  Ocultar
+                </button>
+              </div>
+            )}
+          </aside>
+        </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="creator-notice" role="status">
+          {notice}
+        </p>
+      )}
     </section>
   );
 }

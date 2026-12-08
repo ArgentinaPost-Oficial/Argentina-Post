@@ -10,12 +10,13 @@ export interface Creator {
 export function CreatorPicture({
   name,
   avatar,
-}: Pick<Creator, "name" | "avatar">) {
+  size = 54,
+}: Pick<Creator, "name" | "avatar"> & { size?: number }) {
   if (avatar.startsWith("data:image/jpeg;base64,"))
     return (
       <img
-        width="54"
-        height="54"
+        width={size}
+        height={size}
         style={{ borderRadius: "50%", objectFit: "cover" }}
         src={avatar}
         alt=""
@@ -28,7 +29,7 @@ export function CreatorPicture({
         0,
         avatarNames.findIndex((n) => n === avatar),
       )}
-      size={54}
+      size={size}
     />
   );
 }

@@ -43,6 +43,18 @@ function Byline({ story }: { story: Story }) {
   return <p className="reader-byline">Por <a href={"/autor/"+story.author_id}><strong>{story.author_name}</strong></a> {story.is_admin && <Official/>}<span aria-hidden="true"> · </span>
     <time dateTime={story.published_at}>{localDate(story.published_at)}</time></p>;
 }
+function StoryCard({ story, creatorPage }: { story: Story; creatorPage: boolean }) {
+  const Heading = creatorPage ? "h3" : "h2";
+  return <article className="reader-card">
+    <p className="reader-topic">
+      <a className="reader-kicker" href={frontUrl(story.category)}>{section(story.category)?.name || story.category}</a> · {story.topic}
+    </p>
+    <Heading><a href={articleUrl(story.id)}>{story.title}</a></Heading>
+    <p className="reader-summary">{story.summary}</p>
+    {creatorPage ? <time className="reader-byline" dateTime={story.published_at}>{localDate(story.published_at)}</time> : <Byline story={story} />}
+    <Like id={story.id} count={story.likes} />
+  </article>;
+}
 function Reader() {
   const [stories, setStories] = useState<Story[] | null>(null);
   const [creator,setCreator]=useState<Creator|null>(null);
@@ -102,16 +114,27 @@ function Reader() {
           <Byline story={single} /><p className="reader-time">{readingTime(single.body)} min de lectura</p>
           <Body doc={single.body} /><Like id={single.id} count={single.likes}/><a className="reader-back" href="/">Volver a la portada</a>
         </article> : <>
-          {creator && <header className="creator-header"><CreatorPicture name={creator.name} avatar={creator.avatar}/>
-            <h1>{creator.name}</h1>{creator.is_admin&&<Official/>}<p>{creator.bio}</p></header>}
-          {creator ? <h2>Publicaciones</h2> : <h1 className="reader-section">{section(category)?.name || "Publicaciones"}</h1>}
-          {stories.length === 0 && <p>Todavía no hay publicaciones en esta página.</p>}
-          {stories.slice(0, pageSize).map(s => <article key={s.id} className="reader-card">
-            <a className="reader-kicker" href={frontUrl(s.category)}>{section(s.category)?.name || s.category}</a> · {s.topic}
-            <h2><a href={articleUrl(s.id)}>{s.title}</a></h2><p className="reader-summary">{s.summary}</p><Byline story={s} /><Like id={s.id} count={s.likes}/>
-          </article>)}
-          <div className="reader-pages">{page > 1 && <a href={frontUrl(category, page-1, authorId)}>Página anterior</a>}
-            {stories.length > pageSize && <a href={frontUrl(category, page+1, authorId)}>Página siguiente</a>}</div>
+          {creator && <header className="reader-creator">
+            <div className="reader-creator-portrait"><CreatorPicture name={creator.name} avatar={creator.avatar} size={112} /></div>
+            <div className="reader-creator-identity">
+              <h1>{creator.name}</h1>
+              {creator.is_admin && <Official />}
+              {creator.bio && <p className="reader-creator-bio">{creator.bio}</p>}
+            </div>
+          </header>}
+          <section className={creator ? "reader-creator-stories" : undefined} aria-labelledby="reader-stories-title">
+            {creator ? <h2 id="reader-stories-title">Publicaciones</h2> :
+              <h1 className="reader-section" id="reader-stories-title">{section(category)?.name || "Publicaciones"}</h1>}
+            {stories.length === 0 && <p className="reader-empty">{creator && page === 1 && !category ?
+              "Este autor todavía no publicó artículos." : "Todavía no hay publicaciones en esta página."}</p>}
+            <div className={creator ? "reader-creator-grid" : undefined}>
+              {stories.slice(0, pageSize).map(story => <StoryCard key={story.id} story={story} creatorPage={!!creator} />)}
+            </div>
+            {(page > 1 || stories.length > pageSize) && <nav className="reader-pages" aria-label="Páginas de publicaciones">
+              {page > 1 && <a href={frontUrl(category, page - 1, authorId)}>Página anterior</a>}
+              {stories.length > pageSize && <a href={frontUrl(category, page + 1, authorId)}>Página siguiente</a>}
+            </nav>}
+          </section>
         </>}
     </main>
     <footer className="reader-footer"><a href="/">Argentina Post</a><a href={source}>Código fuente</a></footer>

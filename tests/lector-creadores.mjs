@@ -70,7 +70,11 @@ try {
       if (url.pathname.endsWith("/post_reader")) {
         if (url.searchParams.has("author_id"))
           assert.equal(url.searchParams.get("author_id"), "eq." + profile.id);
-        return route.fulfill({ json: [story] });
+        const onProfile = url.searchParams.has("author_id");
+        return route.fulfill({ json: onProfile ? [story, {
+          ...story, id: "0f693262-8236-4e36-9fc7-73c053a1d6fd", title: "Historias de la ciudad",
+          summary: "Una mirada a las personas y lugares que hacen a la memoria del barrio.",
+        }] : [story] });
       }
       assert(url.pathname.endsWith("/rpc/post_set_like"));
       const vote = req.postDataJSON();
@@ -85,6 +89,14 @@ try {
     await page.getByRole("link", { name: "Admin", exact: true }).click();
     await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
     await page.getByText("Anuncios del diario").waitFor();
+    const listing = page.getByRole("region", {name: "Publicaciones"});
+    assert.equal(await listing.getByRole("article").count(), 2);
+    const [first, second] = await listing.getByRole("article").all();
+    const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+    assert(width < 600 ? b.y >= a.y + a.height : b.x >= a.x + a.width);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.EDITOR_SCREENSHOTS)
+      await page.screenshot({path: process.env.EDITOR_SCREENSHOTS + "/perfil-publico-" + width + ".png"});
     await page.getByRole("link", { name: story.title }).click();
     await page.locator(".reader-article .official-badge").waitFor();
     const like = page.getByRole("button", { name: /Me gusta/ });

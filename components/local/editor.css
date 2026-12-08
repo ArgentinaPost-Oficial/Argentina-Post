@@ -208,7 +208,7 @@
   margin: 20px 0;
 }
 .local-fields label,
-.creator-panel details label {
+.creator-panel label {
   display: grid;
   gap: 5px;
   font-size: 15px;
@@ -218,7 +218,7 @@
 .local-fields input,
 .local-fields select,
 .local-fields textarea,
-.creator-panel details input {
+.creator-panel :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
   padding: 9px;
@@ -243,28 +243,185 @@
   font-family: Georgia, serif;
 }
 .creator-panel {
-  max-width: 720px;
-  padding: 22px 0;
-  border-top: 1px solid var(--editor-line);
+  overflow-wrap: anywhere;
 }
-.creator-panel fieldset {
-  padding: 0;
-  border: 0;
-  min-width: 0;
+.creator-profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
 }
-.creator-panel legend {
+.creator-profile-card,
+.creator-account {
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--editor-line);
+}
+.creator-profile-card {
+  background: #f8f6f2;
+  border-top: 3px solid var(--editor-red);
+}
+.creator-profile-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+.creator-profile-heading h2 {
   font:
-    700 26px Georgia,
+    700 clamp(25px, 3.5vw, 40px)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+.creator-profile-heading .official-badge {
+  display: inline-block;
+  margin-top: 6px;
+}
+.creator-portrait > * {
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 4px #dfd9d0;
+}
+.creator-profile-bio {
+  margin: 0 0 22px;
+  font:
+    18px/1.5 Georgia,
+    serif;
+  color: #504b47;
+  white-space: pre-line;
+}
+.creator-account h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    700 21px/1.2 Georgia,
     serif;
 }
-.creator-panel button,
-.creator-panel details,
-.creator-panel p {
-  margin: 5px;
+.creator-account h2 svg {
+  color: var(--editor-red);
+  flex: none;
 }
-.creator-panel .recovery-key,
-.creator-panel code {
-  overflow-wrap: anywhere;
+.creator-account > p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 10px 0 16px;
+}
+.creator-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  border-top: 1px solid var(--editor-line);
+  color: var(--editor-red);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.creator-panel summary::-webkit-details-marker {
+  display: none;
+}
+.creator-panel details[open] summary svg {
+  transform: rotate(180deg);
+}
+.creator-account dl {
+  margin: 4px 0 14px;
+}
+.creator-account dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.creator-account dd {
+  margin: 3px 0 0;
+}
+.creator-account code {
+  font-size: 12px;
+  user-select: all;
+}
+.creator-recovery-key {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  background: #f8f6f2;
+  font-size: 14px;
+}
+.creator-edit {
+  min-width: 0;
+  border: 1px solid var(--editor-line);
+  padding: clamp(18px, 3vw, 28px);
+  margin: 0;
+}
+.creator-edit legend {
+  padding: 0 9px;
+  font:
+    700 26px/1.2 Georgia,
+    serif;
+}
+.creator-edit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 30px);
+}
+.creator-photo-settings,
+.creator-edit-fields {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.creator-photo-settings {
+  padding: 17px;
+  background: #f8f6f2;
+}
+.creator-photo-settings .creator-portrait {
+  margin: 3px 0 4px;
+}
+.creator-panel textarea {
+  resize: vertical;
+}
+.creator-panel input[type="file"] {
+  font-size: 13px;
+}
+.creator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.creator-recover {
+  margin-top: 18px;
+  max-width: 420px;
+}
+.creator-recover button {
+  margin-top: 9px;
+}
+.creator-notice {
+  color: #544741;
+  padding: 9px 12px;
+  background: #f8f6f2;
+  border-left: 2px solid var(--editor-red);
+}
+@media (max-width: 690px) {
+  .creator-profile-layout,
+  .creator-edit-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .creator-profile-heading {
+    gap: 15px;
+  }
+  .creator-profile-heading .creator-portrait > * {
+    width: 66px !important;
+    height: 66px !important;
+    font-size: 26px !important;
+  }
+  .creator-profile-heading .creator-portrait svg {
+    width: 36px;
+    height: 36px;
+  }
 }
 .publication-review,
 .delete-dialog {
