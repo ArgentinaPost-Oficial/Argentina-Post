@@ -224,7 +224,7 @@ function LocalWriter() {
       {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
       <CreatorPanel profile={profile} onProfile={setProfile} onRegistered={()=>setView("profile")}/>
     </div>
-    {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section"><PublishedNotes author={profile.id} name={profile.name}
+    {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section publication-library"><PublishedNotes author={profile.id} name={profile.name}
       onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);if(webEditor)setChange(n=>n+1);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
     {profile && <section className="desk-section composition" hidden={view!=="write"} aria-labelledby="compose-heading">
     <div className="section-heading"><h1 id="compose-heading">{publication.revision ? "Editar publicación" : "Redacción"}</h1>

@@ -143,9 +143,26 @@
 .local-sheet button:hover:not(:disabled) {
   filter: brightness(0.94);
 }
+.desk-section.publication-library {
+  max-width: none;
+}
+.publication-library .heading-actions {
+  margin-inline-start: auto;
+}
+.local-story .story-deck {
+  max-width: 72ch;
+}
+.creator-recover small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+html:has(.local-sheet) {
+  scrollbar-gutter: stable;
+}
 .local-story {
   border-top: 1px solid var(--editor-line);
-  max-width: 780px;
+  width: 100%;
   padding: 22px 0 24px;
   overflow-wrap: anywhere;
 }
@@ -500,7 +517,18 @@
     min-height: 42px;
   }
 }
-.editor-connect { font-size: 14px; color: var(--muted); margin: 10px 0 }
-.device-library { margin: 16px 0 }
-.device-library summary { cursor: pointer }
-.device-library button { display: block; margin-top: 6px }
+.editor-connect {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.device-library {
+  margin: 16px 0;
+}
+.device-library summary {
+  cursor: pointer;
+}
+.device-library button {
+  display: block;
+  margin-top: 6px;
+}

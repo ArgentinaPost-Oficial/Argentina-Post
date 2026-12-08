@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, KeyRound, Pencil } from "lucide-react";
 import { avatarNames } from "@/lib/catalog";
 import {
@@ -8,6 +8,17 @@ import {
   randomKey,
 } from "@/components/CreatorIdentity";
 import { authorClient, authorSession } from "./publish";
+
+function normalizeRecoveryCode(value: string) {
+  // Pasted codes sometimes contain line wraps, grouping hyphens or bidi markers.
+  return value
+    .normalize("NFKC")
+    .replace(
+      /[\s\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\u2010-\u2014-]/gu,
+      "",
+    )
+    .toLowerCase();
+}
 
 const cache = "argentina-post.profile.v1";
 export function cachedProfile(): Creator | null {
@@ -60,6 +71,8 @@ export function CreatorPanel({
   const [code, setCode] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
+  const accountChange = useRef(0);
+  const inputCode = normalizeRecoveryCode(code);
   function accept(p: Creator | null) {
     if (p) localStorage.setItem(cache, JSON.stringify(p));
     else localStorage.removeItem(cache);
@@ -72,12 +85,13 @@ export function CreatorPanel({
   }
   useEffect(() => {
     let active = true;
+    const initial = accountChange.current;
     async function check() {
       const db = authorClient();
       const { data, error } = await db.auth.getSession();
       if (error) throw error;
       if (!data.session) {
-        if (active) accept(null);
+        if (active && accountChange.current === initial) accept(null);
         return;
       }
       const id = await db.rpc("post_creator_id").throwOnError();
@@ -88,7 +102,7 @@ export function CreatorPanel({
         .maybeSingle()
         .throwOnError();
       const ready = await db.rpc("post_creator_ready").throwOnError();
-      if (!active) return;
+      if (!active || accountChange.current !== initial) return;
       if (ready.data && row.data) accept(row.data as Creator);
       else {
         accept(null);
@@ -102,7 +116,7 @@ export function CreatorPanel({
     }
     if (!navigator.onLine) return;
     void check().catch(() => {
-      if (active)
+      if (active && accountChange.current === initial)
         setNotice(
           "No se pudo verificar la cuenta. Podés seguir con tus borradores guardados.",
         );
@@ -125,6 +139,7 @@ export function CreatorPanel({
     }
   }
   async function save() {
+    accountChange.current++;
     if (!name.trim()) throw Error("Ingresá un nombre.");
     const { db, author } = await authorSession(true);
     const keyStore = "argentina-post.recovery." + author;
@@ -153,9 +168,20 @@ export function CreatorPanel({
     );
   }
   async function recover() {
-    const key = code.trim().toLowerCase();
-    if (!/^[a-f0-9]{64}$/.test(key))
-      throw Error("Ingresá el código de 64 caracteres.");
+    const key = inputCode;
+    if (!/^[a-f0-9]*$/.test(key))
+      throw Error(
+        "El código solo admite números del 0 al 9 y letras de la A a la F. Volvé a copiarlo desde Mi perfil.",
+      );
+    if (key.length !== 64)
+      throw Error(
+        "Recibimos " +
+          key.length +
+          " de los 64 caracteres. Usá «Copiar código» en el dispositivo original.",
+      );
+    if (!navigator.onLine)
+      throw Error("Conectate a internet para recuperar tu cuenta.");
+    accountChange.current++;
     const { db, author } = await authorSession(true);
     const id = await db
       .rpc("post_recover_creator", { recovery_key: key })
@@ -169,6 +195,7 @@ export function CreatorPanel({
     localStorage.setItem("argentina-post.recovery." + author, key);
     accept(row.data as Creator);
     setCode("");
+    onRegistered();
     setNotice("Cuenta recuperada.");
   }
   return (
@@ -256,11 +283,21 @@ export function CreatorPanel({
               <label>
                 Código privado
                 <input
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoComplete="off"
+                  aria-describedby="recovery-count"
                   type="password"
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) =>
+                    setCode(normalizeRecoveryCode(e.target.value))
+                  }
                 />
               </label>
+              <small id="recovery-count">
+                {inputCode.length} de 64 caracteres
+              </small>
               <button type="button" onClick={() => void run(recover)}>
                 Recuperar
               </button>
@@ -344,6 +381,23 @@ export function CreatorPanel({
               <div className="creator-recovery-key">
                 <p>Código de recuperación (privado)</p>
                 <code>{code}</code>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(async () => {
+                      try {
+                        await navigator.clipboard.writeText(code);
+                        setNotice("Código copiado.");
+                      } catch {
+                        setNotice(
+                          "Seleccioná el código completo y elegí Copiar.",
+                        );
+                      }
+                    })
+                  }
+                >
+                  Copiar código
+                </button>
                 <button type="button" onClick={() => setCode("")}>
                   Ocultar
                 </button>

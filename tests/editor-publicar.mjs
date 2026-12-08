@@ -9,6 +9,7 @@ try {
   const page = await browser.newPage();
   const source = "http://127.0.0.1/editor-portatil";
   const author = "a1d08970-073c-47b5-ae14-89b896239305";
+  let privateKey;
   let signups = 0, inserts = 0, saved, profile;
   const requested = [];
   await page.route("**/*", async route => {
@@ -26,7 +27,7 @@ try {
     if(url.pathname.endsWith("/rpc/post_save_profile")){
       const values=req.postDataJSON();
       profile={id:author,name:values.display_name,bio:values.description,avatar:values.picture,is_admin:false};
-      if (values.recovery_key !== null) assert.match(values.recovery_key,/^[a-f0-9]{64}$/);
+      if (values.recovery_key !== null) {assert.match(values.recovery_key,/^[a-f0-9]{64}$/);privateKey=values.recovery_key;}
       return reply(200,profile);
     }
     if(url.pathname.endsWith("/post_profiles"))return reply(200,[profile]);
@@ -167,6 +168,52 @@ try {
   assert(await reader.locator("figure.align-center").evaluate(el=>el.style.width==="65%"));
   assert(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await reader.close();
+  // A new mobile browser has its own Supabase session and no cached profile.
+  await page.getByRole("button",{name:"Mi perfil",exact:true}).click();
+  await page.getByText("Ver datos",{exact:true}).click();
+  await page.getByRole("button",{name:"Ver código privado"}).click();
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.getByRole("button",{name:"Copiar código"}).click();
+  await page.getByText("Código copiado.",{exact:true}).waitFor();
+  const copied=await page.evaluate(()=>navigator.clipboard.readText());
+  assert(copied === privateKey);
+  const mobile = await browser.newContext({viewport:{width:390,height:800},isMobile:true,hasTouch:true});
+  const phone = await mobile.newPage();
+  let recovered=false;
+  await phone.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.href===source)return route.fulfill({body:html,contentType:"text/html"});
+    let json;
+    if(url.pathname.endsWith("/signup")) json={access_token:"phone-test-token",refresh_token:"phone-refresh",token_type:"bearer",expires_in:3600,user:{id:"67bab131-1754-48ac-ada6-0eb925d37642",aud:"authenticated",role:"authenticated",is_anonymous:true}};
+    else if(url.pathname.endsWith("/post_recover_creator")){
+      assert(route.request().postDataJSON().recovery_key===privateKey);
+      recovered=true;json=author;
+    }else if(url.pathname.endsWith("/post_creator_id"))json=author;
+    else if(url.pathname.endsWith("/post_creator_ready"))json=recovered;
+    else if(url.pathname.endsWith("/post_profiles")){
+      assert.equal(url.searchParams.get("id"),"eq."+author);
+      json=route.request().headers().accept?.includes("object")?profile:[profile];
+    }else if(url.pathname.endsWith("/post_publications")){
+      assert.equal(url.searchParams.get("author_id"),"eq."+author);
+      json=[saved];
+    }else throw Error("Ruta inesperada: "+url.pathname);
+    await route.fulfill({json});
+  });
+  await phone.goto(source);
+  await phone.getByText("Recuperar mi cuenta",{exact:true}).click();
+  const input=phone.getByLabel("Código privado",{exact:true});
+  await input.fill(copied.slice(0,60));
+  await phone.getByRole("button",{name:"Recuperar",exact:true}).click();
+  await phone.getByText(/Recibimos 60 de los 64/).waitFor();
+  assert(!recovered);
+  await input.fill(copied.toUpperCase().match(/.{8}/g).join(" -\u200b "));
+  await phone.getByText("64 de 64 caracteres",{exact:true}).waitFor();
+  await phone.getByRole("button",{name:"Recuperar",exact:true}).click();
+  await phone.getByRole("heading",{name:profile.name,exact:true}).waitFor();
+  await phone.reload();
+  await phone.getByRole("heading",{name:"Mis publicaciones"}).waitFor();
+  await phone.getByRole("button",{name:saved.title,exact:true}).waitFor();
+  await mobile.close();
   const stableId = saved.id;
   await library();
   await page.getByRole("button",{name:"Borrar",exact:true}).click();
@@ -188,6 +235,9 @@ try {
   for(const width of [1366,390]){
     await page.setViewportSize({width,height:800});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const right=selector=>page.locator(selector).evaluate(el=>el.getBoundingClientRect().right);
+    assert(Math.abs(await right(".desk-header") - await right(".local-story")) < 1);
+    assert(Math.abs(await right(".desk-header") - await right(".heading-actions")) < 1);
     if(process.env.EDITOR_SCREENSHOTS) await page.screenshot({path:process.env.EDITOR_SCREENSHOTS+"/editor-"+width+".png"});
   }
   await page.getByRole("button",{name:"Borrar",exact:true}).click();
