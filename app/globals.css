@@ -1836,3 +1836,22 @@ textarea {
 .ink-grid button {height:28px;border-color:#8888}
 .ink-pairs {display:flex;gap:6px}
 .ink-panel label {display:flex;gap:8px;align-items:center}
+
+/* Mesa editorial: shared paper, cards and reading column. */
+body:has(.reader-main), body:has(.local-sheet) {background:#eeeae4;--mesa-paper:#fffefa;--mesa-edge:#d4cfc6;--mesa-shadow:0 9px 24px -17px #38291866}
+[data-editor-theme=dark] body:has(.local-sheet) {background:#1b1b1e;--mesa-paper:#29292d;--mesa-edge:#4e4a4c;--mesa-shadow:0 10px 26px -15px #000b}
+.mesa-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,28%);gap:20px;align-items:start}
+.mesa-rail {display:grid;gap:16px;min-width:0}
+.mesa-sheet,.mesa-card,.mesa-grid .reader-card,.publication-library .local-story {min-width:0;border:1px solid var(--mesa-edge);border-radius:12px;background:var(--mesa-paper);box-shadow:var(--mesa-shadow);padding:clamp(20px,3vw,42px)}
+.mesa-layout .mesa-sheet {width:100%;max-width:none;border-top:4px solid var(--red)}
+.mesa-rail .mesa-card,.mesa-layout aside.mesa-card {padding:20px}
+.mesa-card h2,.reader-main .mesa-card h2 {font:600 23px/1.2 Georgia,serif;margin:0 0 12px}
+.local-sheet .composition {max-width:none}
+.mesa-rail .local-fields {grid-template-columns:minmax(0,1fr)}
+.mesa-card .toolbar {position:static;border:0;padding:0;background:transparent}
+.mesa-card .tool-row {flex-wrap:wrap;overflow:visible}
+.mesa-card .tool-row select {max-width:100%}
+.reader-main .mesa-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.reader-main .mesa-grid .reader-card {max-width:none;padding:clamp(19px,3vw,34px);border:1px solid var(--mesa-edge);border-top:3px solid var(--red)}
+.publication-library .local-story {margin-bottom:14px}
+@media(max-width:760px){.mesa-layout,.reader-main .mesa-grid {grid-template-columns:minmax(0,1fr)}}

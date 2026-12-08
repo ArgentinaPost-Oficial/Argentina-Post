@@ -108,12 +108,12 @@ function Reader() {
       {invalidRoute || (authorId && stories && !creator) || (articleId && stories?.length === 0) ? <><h1>Página no disponible</h1><a href="/">Volver a la portada</a></>
         : failed ? <><h1>No se pudo cargar la edición</h1><button className="btn outline" onClick={() => location.reload()}>Reintentar</button></>
         : !stories ? <p role="status">Cargando publicaciones…</p>
-        : single && single.body ? <article className="reader-article">
+        : single && single.body ? <div className="mesa-layout"><article className="reader-article mesa-sheet">
           <a className="reader-kicker" href={frontUrl(single.category)}>{section(single.category)?.name}</a> · {single.topic}
           <h1>{single.title}</h1><p className="reader-summary">{single.summary}</p>
-          <Byline story={single} /><p className="reader-time">{readingTime(single.body)} min de lectura</p>
-          <Body doc={single.body} /><Like id={single.id} count={single.likes}/><a className="reader-back" href="/">Volver a la portada</a>
-        </article> : <>
+          
+          <Body doc={single.body} /></article><aside className="mesa-card"><h2>Ficha de la nota</h2><Byline story={single}/><p className="reader-time">{readingTime(single.body)} min de lectura</p><Like id={single.id} count={single.likes}/><a className="reader-back" href="/">Volver a la portada</a>
+        </aside></div> : <>
           {creator && <header className="reader-creator">
             <div className="reader-creator-portrait"><CreatorPicture name={creator.name} avatar={creator.avatar} size={112} /></div>
             <div className="reader-creator-identity">
@@ -127,7 +127,7 @@ function Reader() {
               <h1 className="reader-section" id="reader-stories-title">{section(category)?.name || "Publicaciones"}</h1>}
             {stories.length === 0 && <p className="reader-empty">{creator && page === 1 && !category ?
               "Este autor todavía no publicó artículos." : "Todavía no hay publicaciones en esta página."}</p>}
-            <div className={creator ? "reader-creator-grid" : undefined}>
+            <div className={creator ? "reader-creator-grid mesa-grid" : "mesa-grid"}>
               {stories.slice(0, pageSize).map(story => <StoryCard key={story.id} story={story} creatorPage={!!creator} />)}
             </div>
             {(page > 1 || stories.length > pageSize) && <nav className="reader-pages" aria-label="Páginas de publicaciones">

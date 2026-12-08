@@ -98,7 +98,7 @@ try {
     if (process.env.EDITOR_SCREENSHOTS)
       await page.screenshot({path: process.env.EDITOR_SCREENSHOTS + "/perfil-publico-" + width + ".png"});
     await page.getByRole("link", { name: story.title }).click();
-    await page.locator(".reader-article .official-badge").waitFor();
+    await page.locator(".mesa-layout aside .official-badge").waitFor();
     const like = page.getByRole("button", { name: /Me gusta/ });
     await like.click();
     await page.getByRole("button", { pressed: true, name: /1/ }).waitFor();

@@ -235,10 +235,17 @@ function LocalWriter() {
       {entries.map(row=><button key={row.key} className="secondary-action" onClick={()=>void openDevice(row.key)}>{row.title || "Sin título"} · {new Date(row.modified).toLocaleString("es-AR")}</button>)}
     </details>}
     <p className="draft-hint">{publication.revision ? "Al relanzar, la versión editada reemplaza a la que está en el portal." : "Podés escribir sin conexión y guardar el borrador en tu computadora."}</p>
-    <div className="local-fields">
-
-      <label>Título<input id="draft-title" value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
-      <label>Categoría<select value={draft.category} onChange={e => update({ category: e.target.value, topic: "" })}>
+    <div className="mesa-layout">
+      <div className="mesa-sheet">
+        <div className="local-fields">      <label>Título<input id="draft-title" value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
+      <label className="local-summary">Descripción breve (opcional)<textarea value={draft.summary} maxLength={450} onChange={e => update({ summary: e.target.value })} /></label>
+</div>
+        <div className="editor-shell"><EditorContent editor={editor} /></div>
+      </div>
+      <aside className="mesa-rail">
+        <section className="mesa-card"><h2>Formato</h2>{editor && <Toolbar editor={editor} />}
+          {editor && <InsertImage key={publication.id} editor={editor} />}</section>
+        <section className="mesa-card"><h2>Ficha de la nota</h2><div className="local-fields">      <label>Categoría<select value={draft.category} onChange={e => update({ category: e.target.value, topic: "" })}>
         <option value="">Elegí una categoría</option>
         {sections.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
       </select></label>
@@ -246,10 +253,9 @@ function LocalWriter() {
         <option value="">Elegí un ámbito</option>
         {section(draft.category)?.topics.map(t => <option key={t}>{t}</option>)}
       </select></label>
-      <label className="local-summary">Descripción breve (opcional)<textarea value={draft.summary} maxLength={450} onChange={e => update({ summary: e.target.value })} /></label>
+</div></section>
+      </aside>
     </div>
-    {editor && <InsertImage key={publication.id} editor={editor} />}
-    <div className="editor-shell">{editor && <Toolbar editor={editor} />}<EditorContent editor={editor} /></div>
     <div className="local-actions">
       <button className="secondary-action" type="button" onClick={download}>{webEditor ? "Exportar borrador" : "Guardar borrador"}</button>
       <button className="action-primary" type="button" onClick={review}>{publication.revision ? "Relanzar" : "Publicar artículo"}</button>
