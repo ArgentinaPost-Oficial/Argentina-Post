@@ -1,3 +1,4 @@
+import { gallery } from "../design/portadas/build.mjs";
 import { articleFonts } from "./article-fonts.mjs";
 import sharp from "sharp";
 import { webEditor } from "./editor-web.mjs";
@@ -28,6 +29,12 @@ assets["disenos/colon.webp"]=await sharp("public/edicion/colon.webp").resize({wi
 for(const path of ["disenos/index.html","disenos/colon.webp"]) await writeFile(out+"/"+path,assets[path]);
 for (const name of ["index.html", "lector.js", "lector.css", "icon.svg", "_redirects"]) {
   assets[name] = new Uint8Array(await readFile(out + "/" + name));
+}
+const portadas = await gallery();
+for (const [path, data] of Object.entries(portadas)) {
+  await mkdir(out + "/" + path.slice(0, path.lastIndexOf("/")), { recursive: true });
+  await writeFile(out + "/" + path, data);
+  assets[path] = data;
 }
 await mkdir("public/descargas", { recursive: true });
 await writeFile("public/descargas/lector-pages.zip", zipSync(assets));
