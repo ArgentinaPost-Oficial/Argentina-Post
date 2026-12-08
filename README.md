@@ -39,7 +39,13 @@ La portada consulta las notas publicadas en Supabase, con acceso público de lec
 
 Ejecutá `npm ci` y `npm run build:lector` para generar `dist-lector`. En Cloudflare Pages podés usar esa carpeta como directorio de salida o subir el [ZIP para Direct Upload](public/descargas/lector-pages.zip). El ZIP contiene el sitio compilado y tiene `index.html` en la raíz. El archivo `_redirects` del ZIP sirve la portada en las rutas de artículos y conserva la dirección de la nota, tanto en Pages como en Workers con recursos estáticos.
 
-## Prueba del editor local
+## Editor instalable del portal
+
+El botón **Abrir editor** lleva a `/editor/`. Abrilo una vez con conexión y esperá el aviso **Disponible sin conexión**. Podés instalarlo desde el menú del navegador. Redacción guarda los borradores y las fotos en este dispositivo. **Exportar borrador** permite guardar una copia en archivo. Para migrar del editor descargable, recuperá la cuenta con tu código privado y usá **Abrir borrador** para importar el JSON.
+
+Ejecutá `npm run build:lector` y desplegá `public/descargas/lector-pages.zip` en el Worker. El mismo ZIP contiene la portada y el editor. Las nuevas versiones se preparan en segundo plano. Cerrá todas las ventanas del editor y volvé a abrirlo, o elegí **Guardar y actualizar** en Redacción. Publicar y relanzar requieren conexión.
+
+## Editor local descargable
 
 Podés [descargar el editor portátil](https://github.com/ArgentinaPost-Oficial/Argentina-Post/raw/refs/heads/main/public/descargas/editor-local.zip). Con las dependencias del proyecto instaladas, ejecutá `npm run editor:local` para generar `public/descargas/editor-local.zip`. Descomprimí el ZIP y abrí el HTML en tu navegador. Podés escribir sin conexión, añadir hasta seis imágenes JPG, PNG o WebP de hasta 12 MB cada una y guardar el texto con sus fotos en un archivo `.argpost.json` y volver a abrirla. Las fotos se comprimen en el navegador y se publican junto con el cuerpo de la nota en Supabase. La portada solo descarga los resúmenes. En el editor podés mover las fotos, cambiar su ancho y añadir un epígrafe y texto alternativo. El nombre de autor se guarda dentro del borrador. Esta primera prueba usa guardado manual.
 

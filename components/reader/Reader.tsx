@@ -98,7 +98,7 @@ function Reader() {
   return <>
     <header className="reader-mast">
       <a href="/" aria-label="Argentina Post, portada" className="wordmark">Argentina<span>Post</span></a>
-      <a className="reader-write" href={source + "/raw/refs/heads/main/public/descargas/editor-local.zip"}>Descargar editor</a>
+      <a className="reader-write" href="/editor/">Abrir editor</a>
     </header>
     <nav className="reader-nav" aria-label="Secciones">
       {[{ slug: "", name: "Portada" }, ...sections].map(s => <a key={s.slug} href={frontUrl(s.slug)}

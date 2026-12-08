@@ -500,3 +500,7 @@
     min-height: 42px;
   }
 }
+.editor-connect { font-size: 14px; color: var(--muted); margin: 10px 0 }
+.device-library { margin: 16px 0 }
+.device-library summary { cursor: pointer }
+.device-library button { display: block; margin-top: 6px }

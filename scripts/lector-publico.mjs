@@ -1,3 +1,4 @@
+import { webEditor } from "./editor-web.mjs";
 import { zipSync } from "fflate";
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -18,7 +19,7 @@ await writeFile(out + "/icon.svg", await readFile("app/icon.svg"));
 await writeFile(out + "/_redirects", "/articulo/* / 200\n/autor/* / 200\n");
 
 // Cloudflare Pages accepts a ZIP with index.html at the root for Direct Upload.
-const assets = {};
+const assets = await webEditor(out);
 for (const name of ["index.html", "lector.js", "lector.css", "icon.svg", "_redirects"]) {
   assets[name] = new Uint8Array(await readFile(out + "/" + name));
 }

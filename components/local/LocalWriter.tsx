@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Toolbar } from "@/components/editor/Toolbar";
@@ -15,6 +15,10 @@ import { type Creator, CreatorPicture } from "@/components/CreatorIdentity";
 import { Body } from "@/components/Body";
 import { prepareNote, publishNote, type Publication } from "./publish";
 
+import { EditorUpdate } from "./EditorUpdate";
+import { listDrafts, readDraft, storeDraft, type DeviceDraft, type DraftEntry } from "./deviceDrafts";
+
+const webEditor = document.documentElement.hasAttribute("data-web-editor");
 const format = "argentina-post/borrador-local/1";
 
 function LocalWriter() {
@@ -31,13 +35,76 @@ function LocalWriter() {
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
+  const [entries,setEntries] = useState<DraftEntry[]>([]);
+  const [ownerReady,setOwnerReady] = useState("");
+  const [saveStatus,setSaveStatus] = useState("");
+  const [change,setChange] = useState(0);
+  const slot = useRef(crypto.randomUUID() as string);
+  const tokens = useRef(new Map<string,string>());
+  const pending = useRef(Promise.resolve(true));
   const editor = useEditor({
     extensions,
     content: blank.body,
     editorProps: { attributes: { class: "write-body", "aria-label": "Cuerpo de la nota", role: "textbox", "aria-multiline": "true" } },
     onUpdate: changed,
   });
+  function loadDevice(record:DeviceDraft) {
+    if (!editor) return;
+    editor.commands.setContent(record.draft.body,{emitUpdate:false,errorOnInvalidContent:true});
+    slot.current=record.key;
+    tokens.current.set(record.key,record.token);
+    setPublication(record.publication);
+    setDraft(record.draft);
+    setChange(0);
+    setDirty(false);
+    setSaveStatus("Guardado en este dispositivo");
+    setMessage("");
+    setView("write");
+  }
+  useEffect(()=>{
+    if (!webEditor || !editor || !profile) return;
+    let active=true;
+    const owner=profile.id;
+    void (async()=>{
+      const found=await listDrafts(owner);
+      const recent=found.length ? await readDraft(found[0].key) : undefined;
+      if (active) {
+        setEntries(found);
+        if (recent?.owner===owner) loadDevice(recent);
+      }
+    })().catch(()=>{if(active)setSaveStatus("No se pudo abrir el guardado local. Exportá una copia de tu borrador.");})
+      .finally(()=>{if(active)setOwnerReady(owner);});
+    return ()=>{active=false;};
+  },[editor,profile?.id]);
+  useLayoutEffect(()=>{
+    if (!webEditor || !editor || !profile || ownerReady!==profile.id || !change) return;
+    let current=true;
+    const record:DeviceDraft={key:slot.current,owner:profile.id,draft:{...draft,body:editor.getJSON()},publication,modified:Date.now(),token:crypto.randomUUID()};
+    setSaveStatus("Guardando…");
+    pending.current=pending.current.then(async()=>{
+      try {
+        await storeDraft(record,tokens.current.get(record.key));
+        tokens.current.set(record.key,record.token);
+        const entry={key:record.key,title:record.draft.title,modified:record.modified};
+        setEntries(previous=>[entry,...previous.filter(r=>r.key!==entry.key)]);
+        if(current){setDirty(false);setSaveStatus("Guardado en este dispositivo");}
+        return true;
+      } catch {
+        if(current){setDirty(true);setSaveStatus("No se pudo guardar en este dispositivo. Exportá el borrador antes de cerrar o actualizar.");}
+        return false;
+      }
+    });
+    return ()=>{current=false;};
+  },[change, draft, publication, editor, profile?.id, ownerReady]);
+  async function openDevice(key:string) {
+    if (!profile || (!await pending.current && dirty)) return;
+    try {
+      const record=await readDraft(key);
+      if (record?.owner===profile.id) loadDevice(record);
+    } catch {setMessage("No se pudo abrir el borrador guardado.");}
+  }
   function changed() {
+    if(webEditor)setChange(n=>n+1);
     setDirty(true);
     setMessage("");
   }
@@ -69,6 +136,7 @@ function LocalWriter() {
     try {
       const saved = await publishNote(publication, preview);
       setPublication(saved);
+      if(webEditor)setChange(n=>n+1);
 
       setDirty(true);
       dialog.current?.close();
@@ -115,7 +183,9 @@ function LocalWriter() {
       editor.commands.setContent(body, { emitUpdate: false, errorOnInvalidContent: true });
       setPublication(ref ?? { id: crypto.randomUUID(), revision: 0 });
 
-      setDraft({ ...blank, title: d.title, category: d.category, topic: d.topic, summary: d.summary });
+      slot.current=crypto.randomUUID();
+      if(webEditor)setChange(n=>n+1);
+      setDraft({ ...blank, body:body.toJSON(), title: d.title, category: d.category, topic: d.topic, summary: d.summary });
       setDirty(false);
       setView("write");
       setMessage("Borrador abierto.");
@@ -125,6 +195,9 @@ function LocalWriter() {
   }
   function openLive(note?: RemoteNote) {
     if (!editor || (dirty && !window.confirm("¿Reemplazar los cambios sin guardar?"))) return;
+    slot.current=crypto.randomUUID();
+    setChange(0);
+    setSaveStatus("");
     const next = note || blank;
     editor.commands.setContent(next.body, { emitUpdate: false });
     setDraft({title:next.title,summary:next.summary,category:next.category,topic:next.topic,cover:"",body:next.body});
@@ -136,11 +209,13 @@ function LocalWriter() {
   }
   return <main className="local-sheet">
     <header className="desk-header">
-      <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">Editor local</span></div>
+      <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">{webEditor ? "Editor" : "Editor local"}</span></div>
       {profile && <button className="account-chip" aria-label={"Mi perfil, "+profile.name} onClick={()=>setView("profile")}>
         <CreatorPicture name={profile.name} avatar={profile.avatar}/><strong>{profile.name}</strong></button>}
     </header>
-    {profile && <nav className="desk-nav" aria-label="Secciones del editor">
+    {webEditor && <EditorUpdate save={()=>pending.current} enabled={!!profile && ownerReady===profile.id && view==="write" && !preview && !sending} />}
+    {webEditor && !profile && <p>¿Ya publicaste con el editor descargable? Elegí «Recuperar mi cuenta» y usá tu código privado.</p>}
+    {profile && (!webEditor || ownerReady===profile.id) && <nav className="desk-nav" aria-label="Secciones del editor">
       <button aria-current={view==="notes"?"page":undefined} onClick={()=>setView("notes")}><BookOpen/>Publicaciones</button>
       <button aria-current={view==="write"?"page":undefined} onClick={()=>setView("write")}><PenLine/>Redacción</button>
       <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
@@ -149,11 +224,14 @@ function LocalWriter() {
       {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
       <CreatorPanel profile={profile} onProfile={setProfile} onRegistered={()=>setView("profile")}/>
     </div>
-    {profile && view==="notes" && <div className="desk-section"><PublishedNotes author={profile.id} name={profile.name}
-      onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
+    {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section"><PublishedNotes author={profile.id} name={profile.name}
+      onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);if(webEditor)setChange(n=>n+1);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
     {profile && <section className="desk-section composition" hidden={view!=="write"} aria-labelledby="compose-heading">
     <div className="section-heading"><h1 id="compose-heading">{publication.revision ? "Editar publicación" : "Redacción"}</h1>
       <button className="secondary-action" onClick={()=>picker.current?.click()}>Abrir borrador</button></div>
+    {webEditor && entries.length>0 && <details className="device-library"><summary>Borradores en este dispositivo ({entries.length})</summary>
+      {entries.map(row=><button key={row.key} className="secondary-action" onClick={()=>void openDevice(row.key)}>{row.title || "Sin título"} · {new Date(row.modified).toLocaleString("es-AR")}</button>)}
+    </details>}
     <p className="draft-hint">{publication.revision ? "Al relanzar, la versión editada reemplaza a la que está en el portal." : "Podés escribir sin conexión y guardar el borrador en tu computadora."}</p>
     <div className="local-fields">
 
@@ -171,7 +249,7 @@ function LocalWriter() {
     {editor && <InsertImage key={publication.id} editor={editor} />}
     <div className="editor-shell">{editor && <Toolbar editor={editor} />}<EditorContent editor={editor} /></div>
     <div className="local-actions">
-      <button className="secondary-action" type="button" onClick={download}>Guardar borrador</button>
+      <button className="secondary-action" type="button" onClick={download}>{webEditor ? "Exportar borrador" : "Guardar borrador"}</button>
       <button className="action-primary" type="button" onClick={review}>{publication.revision ? "Relanzar" : "Publicar artículo"}</button>
       <input hidden type="file" accept=".json" ref={picker} onChange={e => { void restore(e.target.files?.[0]); e.target.value = ""; }} />
     </div>
@@ -194,7 +272,8 @@ function LocalWriter() {
         </div>
       </>}
     </dialog>
-    <p role="status">{message || (dirty ? "Cambios sin guardar" : "")}</p>
+    {webEditor && <p role="status">{saveStatus}</p>}
+    <p role="status">{message || (dirty && !webEditor ? "Cambios sin guardar" : "")}</p>
     </section>}
   </main>;
 }

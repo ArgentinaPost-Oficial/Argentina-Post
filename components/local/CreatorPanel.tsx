@@ -100,6 +100,7 @@ export function CreatorPanel({
         }
       }
     }
+    if (!navigator.onLine) return;
     void check().catch(() => {
       if (active)
         setNotice(
