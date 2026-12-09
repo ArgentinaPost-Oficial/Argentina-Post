@@ -1,6 +1,7 @@
 import {Discussion, Share} from "./Discussion";
 import {isPortableImage} from "@/lib/portableImage";
-import { useEffect, useState } from "react";
+import covers from "./legacy-covers.json";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Body } from "@/components/Body";
 import { sections, section, localDate, uuidPattern } from "@/lib/catalog";
@@ -23,8 +24,9 @@ interface Story {
   published_at: string;
   body?: DocNode;
   thumbnail?:string;
+  revision:number;
 }
-const fields = "id,author_name,author_id,is_admin,likes,category,topic,title,summary,published_at";
+const fields = "revision,id,author_name,author_id,is_admin,likes,category,topic,title,summary,published_at";
 const pageSize = 20;
 const source = "https://github.com/ArgentinaPost-Oficial/Argentina-Post";
 const route = location.pathname.replace(/\/$/, "");
@@ -46,10 +48,35 @@ function Byline({ story }: { story: Story }) {
   return <p className="reader-byline">Por <a href={"/autor/"+story.author_id}><strong>{story.author_name}</strong></a> {story.is_admin && <Official/>}<span aria-hidden="true"> · </span>
     <time dateTime={story.published_at}>{localDate(story.published_at)}</time></p>;
 }
-function StoryCard({ story, creatorPage }: { story: Story; creatorPage: boolean }) {
+const legacyCovers: Record<string,string> = covers;
+function legacyCover(story:Story) {
+  return legacyCovers[story.id+"@"+story.revision];
+}
+async function readStories(query: URLSearchParams, signal?:AbortSignal): Promise<Story[]> {
+  const response = await fetch(project.url + "/rest/v1/post_reader?" + query, {
+    headers: { apikey: project.publishableKey }, signal, cache: "no-store",
+  });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+async function missingCovers(rows:Story[],signal?:AbortSignal) {
+  const ids=[...new Set(rows.filter(n=>n.thumbnail==null && legacyCover(n)===undefined).map(n=>n.id))];
+  const result=new Map<string,string>();
+  if(!ids.length)return result;
+  const groups=await Promise.all([0,1].map(async index=>{
+    const path="body->content->"+index+"->attrs->>";
+    const query=new URLSearchParams({select:"id,src:"+path+"src",id:"in.("+ids.join(",")+")",[path+"kind"]:"eq.image"});
+    const response=await fetch(project.url+"/rest/v1/post_reader?"+query,{headers:{apikey:project.publishableKey},signal});
+    return response.ok?await response.json():[];
+  }));
+  for(const row of groups.flat())if(isPortableImage(row.src)&&!result.has(row.id))result.set(row.id,row.src);
+  return result;
+}
+function StoryCard({ story, creatorPage, priority=false }: { story: Story; creatorPage: boolean; priority?:boolean }) {
+  const photo=story.thumbnail==null ? legacyCover(story) : isPortableImage(story.thumbnail) ? story.thumbnail : "";
   const Heading = creatorPage ? "h3" : "h2";
   return <article className="reader-card">
-    {isPortableImage(story.thumbnail)&&<a className="story-photo" href={articleUrl(story.id)} aria-label={story.title}><img loading="lazy" alt="" src={story.thumbnail}/></a>}
+    {photo&&<a className="story-photo" href={articleUrl(story.id)} aria-label={story.title}><img loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" alt="" src={photo}/></a>}
     <p className="reader-topic">
       <a className="reader-kicker" href={frontUrl(story.category)}>{section(story.category)?.name || story.category}</a> · {story.topic}
     </p>
@@ -64,6 +91,39 @@ function Reader() {
   const [creator,setCreator]=useState<Creator|null>(null);
   const [featured,setFeatured]=useState<Story[]>([]);
   const [failed, setFailed] = useState(false);
+  const [hasMore,setHasMore]=useState(false);
+  const [loadingMore,setLoadingMore]=useState(false);
+  const [moreStatus,setMoreStatus]=useState("");
+  const pending=useRef(false);
+  async function hydrate(rows:Story[],signal?:AbortSignal){
+    try {
+      const found=await missingCovers(rows,signal);
+      if(!found.size||signal?.aborted)return;
+      const apply=(list:Story[])=>list.map(n=>found.has(n.id)?{...n,thumbnail:found.get(n.id)}:n);
+      setFeatured(apply);
+      setStories(list=>list && apply(list));
+    } catch { /* Text remains readable when an older image is unavailable. */ }
+  }
+  async function loadMore(){
+    const last=stories?.at(-1);
+    if(!last||pending.current||!hasMore)return;
+    pending.current=true;setLoadingMore(true);setMoreStatus("");
+    try {
+      const query=new URLSearchParams({
+        select:fields+",thumbnail:body->>thumbnail",order:"published_at.desc,id.desc",limit:String(pageSize+1),
+        or:"(published_at.lt."+last.published_at+",and(published_at.eq."+last.published_at+",id.lt."+last.id+"))",
+      });
+      if(category)query.set("category","eq."+category);
+      if(authorId)query.set("author_id","eq."+authorId);
+      const rows=await readStories(query);
+      const added=rows.slice(0,pageSize);
+      setStories(list=>[...(list||[]),...added]);
+      setHasMore(rows.length>pageSize);
+      setMoreStatus(added.length===1?"Se agregó una publicación.":"Se agregaron "+added.length+" publicaciones.");
+      void hydrate(added);
+    } catch {setMoreStatus("No se pudieron cargar las publicaciones. Podés volver a intentarlo.")}
+    finally {pending.current=false;setLoadingMore(false)}
+  }
   useEffect(() => {
     if (invalidRoute) return;
     const controller = new AbortController();
@@ -86,35 +146,19 @@ function Reader() {
           if(!found){setStories([]);return;}
           document.title=found.name+" · Argentina Post";
         }
-        async function readStories(query: URLSearchParams): Promise<Story[]> {
-          const response = await fetch(project.url + "/rest/v1/post_reader?" + query, {
-            headers: { apikey: project.publishableKey }, signal: controller.signal, cache: "no-store",
-          });
-          if (!response.ok) throw Error();
-          return response.json();
-        }
         const ranked = new URLSearchParams(params);
         ranked.set("order", "likes.desc,published_at.desc,id.desc");
         ranked.set("limit", "4");
         const [rows, opening] = await Promise.all([
-          readStories(params),
-          !articleId && !authorId && page === 1 ? readStories(ranked) : Promise.resolve([]),
+          readStories(params,controller.signal),
+          !articleId && !authorId && page === 1 ? readStories(ranked,controller.signal) : Promise.resolve([]),
         ]);
         if (articleId && rows[0]) rows[0].body = normalizeBody(rows[0].body, true);
-        setFeatured(opening);setStories(rows);
-        if(!articleId){
-          const missing=[...new Set([...opening,...rows].filter(n=>n.thumbnail==null).map(n=>n.id))];
-          if(missing.length)void Promise.all([0,1].map(async i=>{
-            const path="body->content->"+i+"->attrs->>";
-            const q=new URLSearchParams({select:"id,src:"+path+"src",id:"in.("+missing.join(",")+")",[path+"kind"]:"eq.image"});
-            const r=await fetch(project.url+"/rest/v1/post_reader?"+q,{headers:{apikey:project.publishableKey},signal:controller.signal});
-            return r.ok?await r.json():[];
-          })).then(groups=>{
-            const covers=new Map<string,string>();for(const row of groups.flat())if(isPortableImage(row.src)&&!covers.has(row.id))covers.set(row.id,row.src);
-            const apply=(list:Story[])=>list.map(n=>covers.has(n.id)?{...n,thumbnail:covers.get(n.id)}:n);
-            setFeatured(apply(opening));setStories(apply(rows));
-          }).catch(()=>{});
-        }
+        setFeatured(opening);
+        setHasMore(!articleId && rows.length>pageSize);
+        const visible=rows.slice(0,pageSize);
+        setStories(visible);
+        if(!articleId)void hydrate([...opening,...visible],controller.signal);
         if(!authorId) document.title = [articleId ? rows[0]?.title || "Nota no disponible" : section(category)?.name || "Portada", "Argentina Post"].join(" · ");
       } catch { if (!controller.signal.aborted) setFailed(true); }
     }
@@ -144,9 +188,9 @@ function Reader() {
         </aside></div> : <>
           {featured.length>0 && <section aria-labelledby="popular-title">
             <h1 className="reader-section" id="popular-title">Más Me gusta{category && " en "+section(category)?.name}</h1>
-            <div className="pared-opening">
-              <div className="opening-lead"><StoryCard story={featured[0]} creatorPage={false}/></div>
-              {featured[1] && <div className="opening-photo"><StoryCard story={featured[1]} creatorPage={false}/></div>}
+            <div className="pared-opening" data-count={featured.length}>
+              <div className="opening-lead"><StoryCard story={featured[0]} creatorPage={false} priority={featured.length===1||featured.length===3}/></div>
+              {featured[1] && <div className="opening-photo"><StoryCard story={featured[1]} creatorPage={false} priority={featured.length!==3}/></div>}
               {featured.length>2 && <aside className="opening-rail"><h2>Para seguir leyendo</h2>{featured.slice(2).map(n=><StoryCard key={n.id} story={n} creatorPage={false}/>)}</aside>}
             </div>
           </section>}
@@ -164,12 +208,13 @@ function Reader() {
             {stories.length === 0 && featured.length===0 && <p className="reader-empty">{creator && page === 1 && !category ?
               "Este autor todavía no publicó artículos." : "Todavía no hay publicaciones en esta página."}</p>}
             <div className={creator ? "reader-creator-grid mesa-grid" : "mesa-grid"}>
-              {stories.slice(0, pageSize).map(story => <StoryCard key={story.id} story={story} creatorPage={!!creator} />)}
+              {stories.map(story => <StoryCard key={story.id} story={story} creatorPage={!!creator} />)}
             </div>
-            {(page > 1 || stories.length > pageSize) && <nav className="reader-pages" aria-label="Páginas de publicaciones">
+            {(page > 1 || hasMore) && <nav className="reader-pages" aria-label="Páginas de publicaciones">
               {page > 1 && <a href={frontUrl(category, page - 1, authorId)}>Página anterior</a>}
-              {stories.length > pageSize && <a href={frontUrl(category, page + 1, authorId)}>Página siguiente</a>}
+              {hasMore && <button type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore?"Cargando…":"Cargar más"}</button>}
             </nav>}
+            <p className="load-message" role="status">{moreStatus}</p>
           </section>
         </>}
     </main>

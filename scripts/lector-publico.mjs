@@ -1,5 +1,6 @@
 import { gallery } from "../design/portadas/build.mjs";
 import { articleFonts } from "./article-fonts.mjs";
+import { readdir } from "node:fs/promises";
 import sharp from "sharp";
 import { webEditor } from "./editor-web.mjs";
 import { zipSync } from "fflate";
@@ -29,6 +30,12 @@ assets["disenos/colon.webp"]=await sharp("public/edicion/colon.webp").resize({wi
 for(const path of ["disenos/index.html","disenos/colon.webp"]) await writeFile(out+"/"+path,assets[path]);
 for (const name of ["index.html", "lector.js", "lector.css", "icon.svg", "_redirects"]) {
   assets[name] = new Uint8Array(await readFile(out + "/" + name));
+}
+await mkdir(out+"/miniaturas", {recursive:true});
+for (const file of await readdir("public/miniaturas")) {
+  const path="miniaturas/"+file;
+  assets[path]=await readFile("public/"+path);
+  await writeFile(out+"/"+path,assets[path]);
 }
 const portadas = await gallery();
 for (const [path, data] of Object.entries(portadas)) {
