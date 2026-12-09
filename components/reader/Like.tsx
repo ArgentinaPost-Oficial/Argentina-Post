@@ -1,21 +1,35 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { randomKey } from "@/components/CreatorIdentity";
 import project from "@/components/local/project.json";
+// Both front-page lists can display the same publication.
+type Vote = { liked: boolean; total: number; busy: boolean };
+const votes = new Map<string, Vote>();
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function notify(id: string, vote: Vote) {
+  votes.set(id, vote);
+  for (const listener of listeners) listener();
+}
+
 export function Like({ id, count }: { id: string; count: number }) {
   const marker = "ap.like." + id;
-  const [liked, setLiked] = useState(() => {
+  const [initialLiked] = useState(() => {
     try {
       return localStorage.getItem(marker) === "1";
     } catch {
       return false;
     }
   });
-  const [total, setTotal] = useState(count),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const vote = useSyncExternalStore(subscribe, () => votes.get(id));
+  const {liked,total,busy} = vote ?? {liked:initialLiked,total:count,busy:false};
+  const [error,setError] = useState("");
   async function toggle() {
+    if (votes.get(id)?.busy) return;
     const next = !liked;
-    setBusy(true);
+    notify(id,{liked,total,busy:true});
     setError("");
     try {
       let key = localStorage.getItem("ap.visitor");
@@ -36,14 +50,13 @@ export function Like({ id, count }: { id: string; count: number }) {
       if (!Number.isSafeInteger(value)) throw Error();
       if (next) localStorage.setItem(marker, "1");
       else localStorage.removeItem(marker);
-      setLiked(next);
-      setTotal(value);
+      notify(id,{liked:next,total:value,busy:false});
     } catch {
+      notify(id,{liked,total,busy:false});
       setError(
         "No se pudo confirmar el voto. Revisá la conexión y el almacenamiento del navegador.",
       );
-    } finally {
-      setBusy(false);
+
     }
   }
   return (

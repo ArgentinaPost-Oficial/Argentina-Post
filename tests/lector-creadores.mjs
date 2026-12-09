@@ -75,7 +75,12 @@ try {
       if (url.pathname.endsWith("/post_reader")) {
         if (url.searchParams.has("author_id"))
           assert.equal(url.searchParams.get("author_id"), "eq." + profile.id);
-        if(url.searchParams.get("id")?.startsWith("not.in.")||url.searchParams.get("select")?.startsWith("id,src:"))return route.fulfill({json:[]});
+        if(url.searchParams.get("select")?.startsWith("id,src:"))return route.fulfill({json:[]});
+        if(!url.searchParams.has("id")&&!url.searchParams.has("author_id")){
+          const current=new URL(req.headers().referer||origin);
+          if(current.searchParams.has("seccion"))assert.equal(url.searchParams.get("category"),"eq.historia");
+          assert.equal(url.searchParams.get("order"),url.searchParams.get("limit")==="4"?"likes.desc,published_at.desc,id.desc":"published_at.desc,id.desc");
+        }
         const onProfile = url.searchParams.has("author_id");
         return route.fulfill({ json: onProfile ? [story, {
           ...story, id: "0f693262-8236-4e36-9fc7-73c053a1d6fd", title: "Historias de la ciudad",
@@ -92,7 +97,15 @@ try {
       return route.fulfill({ json: story.likes });
     });
     await page.goto(origin);
-    await page.getByRole("link", { name: "Admin", exact: true }).click();
+    for(const path of ["/", "/?seccion=historia"]) {
+      await page.goto(origin+path);
+      const ranked=page.getByRole("region",{name:/^Más Me gusta/});
+      const recent=page.getByRole("region",{name:/^Últimas publicaciones/});
+      await recent.getByRole("button",{name:/Me gusta/}).click();
+      await ranked.getByRole("button",{pressed:true,name:/1/}).click();
+      await recent.getByRole("button",{pressed:false,name:/0/}).waitFor();
+    }
+    await page.getByRole("region",{name:/^Más Me gusta/}).getByRole("link",{name:"Admin",exact:true}).click();
     await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
     await page.getByText("Anuncios del diario").waitFor();
     const listing = page.getByRole("region", {name: "Publicaciones"});
