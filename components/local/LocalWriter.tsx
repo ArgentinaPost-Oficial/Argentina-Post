@@ -44,6 +44,8 @@ function LocalWriter() {
   const slot = useRef(crypto.randomUUID() as string);
   const tokens = useRef(new Map<string,string>());
   const pending = useRef(Promise.resolve(true));
+  const sheet = useRef<HTMLElement>(null);
+  const topbar = useRef<HTMLDivElement>(null);
   const editor = useEditor({
     extensions,
     content: blank.body,
@@ -213,20 +215,31 @@ function LocalWriter() {
     setView("write");
     requestAnimationFrame(()=>document.getElementById("draft-title")?.focus());
   }
-  return <main className="local-sheet">
-    <header className="desk-header">
-      <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">{webEditor ? "Editor" : "Editor local"}</span></div>
-      <div className="desk-utilities"><ThemeSwitch/>
-      {profile && <button className="account-chip" aria-label={"Mi perfil, "+profile.name} onClick={()=>setView("profile")}>
-        <CreatorPicture name={profile.name} avatar={profile.avatar}/><strong>{profile.name}</strong></button>}
-    </div></header>
+  useEffect(()=>{
+    const bar = topbar.current, host = sheet.current;
+    if (!bar || !host) return;
+    const update = () => host.style.setProperty("--desk-top-h", bar.offsetHeight + "px");
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    update();
+    return () => observer.disconnect();
+  },[]);
+  return <main className="local-sheet" ref={sheet}>
+    <div className="desk-top" ref={topbar}>
+      <header className="desk-header">
+        <div className="desk-brand"><span className="desk-wordmark">Argentina<span>Post</span></span><span className="desk-label">{webEditor ? "Editor" : "Editor local"}</span></div>
+        <div className="desk-utilities"><ThemeSwitch/>
+        {profile && <button className="account-chip" aria-label={"Mi perfil, "+profile.name} onClick={()=>setView("profile")}>
+          <CreatorPicture name={profile.name} avatar={profile.avatar}/><strong>{profile.name}</strong></button>}
+      </div></header>
+      {profile && (!webEditor || ownerReady===profile.id) && <nav className="desk-nav" aria-label="Secciones del editor">
+        <button aria-current={view==="notes"?"page":undefined} onClick={()=>setView("notes")}><BookOpen/>Publicaciones</button>
+        <button aria-current={view==="write"?"page":undefined} onClick={()=>setView("write")}><PenLine/>Redacción</button>
+        <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
+      </nav>}
+    </div>
     {webEditor && <EditorUpdate save={()=>pending.current} enabled={!!profile && ownerReady===profile.id && view==="write" && !preview && !sending} />}
     {webEditor && !profile && <p>¿Ya publicaste con el editor descargable? Elegí «Recuperar mi cuenta» y usá tu código privado.</p>}
-    {profile && (!webEditor || ownerReady===profile.id) && <nav className="desk-nav" aria-label="Secciones del editor">
-      <button aria-current={view==="notes"?"page":undefined} onClick={()=>setView("notes")}><BookOpen/>Publicaciones</button>
-      <button aria-current={view==="write"?"page":undefined} onClick={()=>setView("write")}><PenLine/>Redacción</button>
-      <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
-    </nav>}
     <div className="desk-section" hidden={!!profile && view!=="profile"}>
       {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
       <CreatorPanel profile={profile} onProfile={setProfile} onRegistered={()=>setView("profile")}/>
