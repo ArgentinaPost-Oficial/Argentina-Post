@@ -1,5 +1,12 @@
 const site = "https://argentina-post.reddark4358.workers.dev";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+function reserved(name) {
+  const variants = "аαдԁмιіıӏиηոпн4@!";
+  const compact = name.normalize("NFKD").toLowerCase()
+    .replace(/[аαдԁмιіıӏиηոпн4@!]/gu,c=>"aaddmiiiiinnnnaai"[variants.indexOf(c)])
+    .replace(/[^\p{Letter}\p{Number}]/gu,"");
+  return /^(argentinapost)?ad(m|rn)[i1l]n(istradora?|istrator)?(argentinapost|cuentaoficial|oficial|official)*[0-9]*$/.test(compact);
+}
 export default {
  async fetch(req, env) {
   const url = new URL(req.url), article = url.pathname.slice(1);
@@ -23,6 +30,7 @@ export default {
   if(raw.length>8000)return reply({},413);
   let data;try{data=JSON.parse(raw)}catch{return reply({},400)}
   const name=typeof data?.name==="string"?data.name.trim():"", body=typeof data?.body==="string"?data.body.trim():"";
+  if(reserved(name))return reply({},422);
   if(!body||body.length>1000||name.length>50||!uuid.test(data.ticket))return reply({},400);
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(env.SALT+req.headers.get("CF-Connecting-IP")+Math.floor(Date.now()/30000)));
   const throttle=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");

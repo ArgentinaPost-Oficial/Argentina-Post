@@ -1,3 +1,4 @@
+import {externalize} from "./web-assets.mjs";
 import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -6,7 +7,10 @@ import "./editor-local.mjs";
 
 export async function webEditor(out) {
   const zip = unzipSync(await readFile("public/descargas/editor-local.zip"));
-  const html = strFromU8(zip["Argentina Post - Editor.html"])
+  const media = {};
+  const html = externalize(strFromU8(zip["Argentina Post - Editor.html"]),media)
+    .replace("font-src data:", "font-src 'self' data:")
+    .replace("</head>", '<meta name="robots" content="noindex"></head>')
     .replace('<html lang="es-AR">', '<html lang="es-AR" data-web-editor>')
     .replace(
       "img-src data:",
@@ -33,6 +37,7 @@ export async function webEditor(out) {
     })),
   };
   const files = {
+    ...media,
     "editor/index.html": Buffer.from(html),
     "editor/manifest.webmanifest": Buffer.from(JSON.stringify(manifest)),
   };
@@ -43,7 +48,7 @@ export async function webEditor(out) {
       .resize(n, n)
       .png()
       .toBuffer();
-  const template = await readFile("scripts/editor-sw.js", "utf8");
+  const template = (await readFile("scripts/editor-sw.js", "utf8")).replace("/* media */", JSON.stringify(Object.keys(media).map(path=>"/"+path)).slice(1,-1));
   const hash = createHash("sha256").update(template);
   for (const data of Object.values(files)) hash.update(data);
   files["editor/sw.js"] = Buffer.from(

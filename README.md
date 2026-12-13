@@ -435,3 +435,18 @@ Si modificás y desplegás este proyecto, la AGPL-3.0 exige publicar el código 
 - Se aceptan mejoras que sirvan a toda la red: rendimiento, accesibilidad, moderación, editores, seguridad y localización.
 - Para proponer un nuevo país, replicá el proyecto con tu propio despliegue y avisá en el repositorio principal.
 - Reportá problemas y sugerencias en <https://github.com/ArgentinaPost-Oficial/Argentina-Post/issues>.
+
+## Portal con SEO y editor instalable
+
+Para activar el HTML generado en Cloudflare, usá la configuración de `wrangler.jsonc` y ejecutá `npx wrangler deploy` desde la raíz con la cuenta propietaria. El ZIP estático sigue funcionando por separado, pero las rutas con títulos, los metadatos por artículo y `/sitemap.xml` requieren el Worker. Publicá también el Worker de comentarios para aplicar allí la reserva del nombre oficial.
+
+El lector comparte fuentes con el editor web. Las fuentes y el papel se guardan en la caché de la aplicación para escribir sin conexión. El editor portátil sigue siendo autónomo. En Redacción podés activar Concentración para ocultar los paneles y volver a mostrar las herramientas antes de publicar.
+
+## Activar la única cuenta oficial
+
+1. Aplicá las migraciones de Supabase en orden una sola vez. Si ya tenés las tablas y los perfiles, aplicá únicamente la migración nueva de diciembre 13.
+2. Desde un navegador de confianza y un perfil de navegador nuevo, creá una cuenta POST con nombre provisional. Guardá el código de recuperación en un gestor de contraseñas. No lo envíes a nadie.
+3. En Mi perfil → Datos de mi cuenta, copiá el ID público de ese perfil nuevo. Verificá que no tenga publicaciones ni recuperaciones.
+4. Solo el dueño del proyecto debe ejecutar en el SQL Editor de Supabase `select post_private.designate_admin('UUID_VERIFICADO'::uuid)` sustituyendo el marcador por el ID. Recargá el editor para comprobar la insignia.
+
+La designación no da permisos de moderación. La función privada de rotación recibe el SHA-256 binario del código nuevo de 64 caracteres hexadecimales y desvincula las sesiones recuperadas. La sesión de origen sigue activa. El código anterior guardado en el navegador no se actualiza automáticamente.

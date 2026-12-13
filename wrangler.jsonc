@@ -1,0 +1,7 @@
+{
+  "name":"argentina-post",
+  "main":"workers/portal/index.js",
+  "compatibility_date":"2026-01-01",
+  "assets":{"directory":"./dist-lector","binding":"ASSETS","run_worker_first":true},
+  "build":{"command":"npm run build:lector"}
+}

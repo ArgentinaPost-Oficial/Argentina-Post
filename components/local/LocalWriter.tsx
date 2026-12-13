@@ -43,6 +43,9 @@ function LocalWriter() {
   const [change,setChange] = useState(0);
   const slot = useRef(crypto.randomUUID() as string);
   const tokens = useRef(new Map<string,string>());
+  const [focus,setFocus]=useState(false);
+  const [stats,setStats]=useState({words:0,chars:0});
+  const queued=useRef<{key:string;flush:()=>void;cancel:()=>void}|null>(null);
   const pending = useRef(Promise.resolve(true));
   const sheet = useRef<HTMLElement>(null);
   const topbar = useRef<HTMLDivElement>(null);
@@ -80,11 +83,36 @@ function LocalWriter() {
       .finally(()=>{if(active)setOwnerReady(owner);});
     return ()=>{active=false;};
   },[editor,profile?.id]);
+  function flush(){
+    queued.current?.flush();
+    return pending.current;
+  }
+  useEffect(()=>{
+    const save=()=>{if(document.hidden)void flush()};
+    document.addEventListener("visibilitychange",save);
+    window.addEventListener("pagehide",flush);
+    return ()=>{document.removeEventListener("visibilitychange",save);window.removeEventListener("pagehide",flush);void flush()};
+  },[]);
+  useEffect(()=>{
+    if(view!=="write")void flush();
+    if(!editor||view!=="write")return;
+    const timer=setTimeout(()=>{
+      const text=editor.getText().trim();
+      setStats({words:text?text.split(/\s+/u).length:0,chars:text.length});
+    },300);
+    return ()=>clearTimeout(timer);
+  },[editor,view,change,draft,publication]);
   useLayoutEffect(()=>{
     if (!webEditor || !editor || !profile || ownerReady!==profile.id || !change) return;
     let current=true;
-    const record:DeviceDraft={key:slot.current,owner:profile.id,draft:{...draft,body:editor.getJSON()},publication,modified:Date.now(),token:crypto.randomUUID()};
+    const key=slot.current, doc=editor.state.doc,owner=profile.id;
+    if(queued.current?.key===key)queued.current.cancel();
+    else void flush();
     setSaveStatus("Guardando…");
+    const enqueue=()=>{
+    clearTimeout(timer);
+    queued.current=null;
+    const record:DeviceDraft={key,owner,draft:{...draft,body:doc.toJSON()},publication,modified:Date.now(),token:crypto.randomUUID()};
     pending.current=pending.current.then(async()=>{
       try {
         await storeDraft(record,tokens.current.get(record.key));
@@ -98,17 +126,20 @@ function LocalWriter() {
         return false;
       }
     });
+    };
+    const timer=setTimeout(enqueue,350);
+    queued.current={key,flush:enqueue,cancel:()=>clearTimeout(timer)};
     return ()=>{current=false;};
   },[change, draft, publication, editor, profile?.id, ownerReady]);
   async function openDevice(key:string) {
-    if (!profile || (!await pending.current && dirty)) return;
+    if (!profile || (!await flush() && dirty)) return;
     try {
       const record=await readDraft(key);
       if (record?.owner===profile.id) loadDevice(record);
     } catch {setMessage("No se pudo abrir el borrador guardado.");}
   }
   function changed() {
-    if(webEditor)setChange(n=>n+1);
+    setChange(n=>n+1);
     setDirty(true);
     setMessage("");
   }
@@ -238,7 +269,7 @@ function LocalWriter() {
         <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
       </nav>}
     </div>
-    {webEditor && <EditorUpdate save={()=>pending.current} enabled={!!profile && ownerReady===profile.id && view==="write" && !preview && !sending} />}
+    {webEditor && <EditorUpdate save={flush} enabled={!!profile && ownerReady===profile.id && view==="write" && !preview && !sending} />}
     {webEditor && !profile && <p>¿Ya publicaste con el editor descargable? Elegí «Recuperar mi cuenta» y usá tu código privado.</p>}
     <div className="desk-section" hidden={!!profile && view!=="profile"}>
       {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
@@ -246,7 +277,7 @@ function LocalWriter() {
     </div>
     {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section publication-library"><PublishedNotes author={profile.id} name={profile.name}
       onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);if(webEditor)setChange(n=>n+1);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
-    {profile && <section className="desk-section composition" hidden={view!=="write"} aria-labelledby="compose-heading">
+    {profile && <section className="desk-section composition" data-focus={focus} hidden={view!=="write"} aria-labelledby="compose-heading">
     <div className="section-heading"><h1 id="compose-heading">{publication.revision ? "Editar publicación" : "Redacción"}</h1>
       <button className="secondary-action" onClick={()=>picker.current?.click()}>Abrir borrador</button></div>
     {webEditor && entries.length>0 && <details className="device-library"><summary>Borradores en este dispositivo ({entries.length})</summary>
@@ -258,6 +289,9 @@ function LocalWriter() {
         <div className="local-fields">      <label>Título<input id="draft-title" value={draft.title} maxLength={200} onChange={e => update({ title: e.target.value })} /></label>
       <label className="local-summary">Descripción breve (opcional)<textarea value={draft.summary} maxLength={450} onChange={e => update({ summary: e.target.value })} /></label>
 </div>
+        <div className="writing-meter"><span>{stats.words} palabras · {stats.chars} caracteres · {Math.max(1,Math.ceil(stats.words/220))} min</span>
+          <button type="button" aria-pressed={focus} onClick={()=>setFocus(!focus)}>{focus?"Mostrar herramientas":"Concentración"}</button>
+        </div>
         <div className="editor-shell"><EditorContent editor={editor} /></div>
       </div>
       <aside className="mesa-rail">

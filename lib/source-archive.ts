@@ -9,6 +9,7 @@ export async function sourceArchive() {
     "db",
     "supabase/migrations",
     "scripts",
+    "workers",
     "tests",
     "public",
     ".env.example",

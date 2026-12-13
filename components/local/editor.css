@@ -574,3 +574,13 @@ html[data-editor-theme=dark] body {background:#191819}
 [data-editor-theme=dark] :is(.write-body,.article-body) mark {color:#202020}
 [data-editor-theme=dark] :is(.write-body,.article-body) span[style*="color:"]:not(mark span) {background:#fff}
 [data-editor-theme=dark] :is(.write-body,.article-body) :is(th,pre,code) {background:#302e30;color:var(--ink)}
+
+.local-sheet .writing-meter,.local-sheet .note-search{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 0;border-block:1px solid var(--line);margin-block:18px;font-size:14px}
+.writing-meter span{margin-right:auto;color:var(--muted)}
+.local-sheet .writing-meter button,.local-sheet .note-search :is(input,select){padding:10px 12px;background:var(--mesa-paper);color:var(--ink);border:1px solid var(--line);min-height:42px}
+.note-search input{flex:1 1 220px;min-width:0}
+.writing-meter button{cursor:pointer;font-weight:700}
+.composition[data-focus=true] .mesa-layout{display:block;max-width:820px;margin:auto}
+.composition[data-focus=true] :is(.mesa-rail,.draft-hint,.device-library){display:none}
+.local-sheet .write-body{line-height:1.75;min-height:48vh}
+.local-sheet .local-story{border-left:4px solid var(--red)}

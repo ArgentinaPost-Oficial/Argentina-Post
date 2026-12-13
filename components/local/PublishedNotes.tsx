@@ -29,6 +29,7 @@ export function PublishedNotes({
 }) {
   const [page, setPage] = useState(0),
     [version, refresh] = useState(0);
+  const [search,setSearch]=useState(""), [oldest,setOldest]=useState(false);
   const [rows, setRows] = useState<Summary[] | null>(null);
   const [notice, setNotice] = useState(""),
     [error, setError] = useState("");
@@ -38,11 +39,13 @@ export function PublishedNotes({
   useEffect(() => {
     let active = true;
     setRows(null);
-    void authorClient()
+    setError("");
+    const query=authorClient()
       .from("post_publications")
       .select("id,revision,title,summary,category,topic,published_at")
-      .eq("author_id", author)
-      .order("published_at", { ascending: false })
+      .eq("author_id", author);
+    if(search)query.ilike("title","%"+search+"%");
+    void query.order("published_at", { ascending: oldest })
       .order("id")
       .range(page * pageSize, (page + 1) * pageSize)
       .then(({ data, error }) => {
@@ -59,7 +62,7 @@ export function PublishedNotes({
     return () => {
       active = false;
     };
-  }, [author, page, version]);
+  }, [author, page, version, search, oldest]);
   useEffect(() => {
     if (action && !dialog.current?.open) dialog.current?.showModal();
   }, [action]);
@@ -150,8 +153,16 @@ export function PublishedNotes({
       </div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      <form className="note-search" onSubmit={event=>{event.preventDefault();setPage(0);setSearch(String(new FormData(event.currentTarget).get("q")).trim())}}>
+        <input aria-label="Buscar por título" type="search" name="q" placeholder="Buscar por título" maxLength={120}/>
+        <button className="secondary-action">Buscar</button>
+        <select aria-label="Orden de publicación" value={oldest?"asc":"desc"} onChange={e=>{setPage(0);setOldest(e.target.value==="asc")}}>
+          <option value="desc">Más recientes</option><option value="asc">Más antiguas</option>
+        </select>
+      </form>
+      {search && rows?.length===0 && <p>Sin resultados para «{search}».</p>}
       {!rows && !error && <p role="status">Cargando publicaciones…</p>}
-      {rows?.length === 0 && (
+      {!search && rows?.length === 0 && (
         <p className="empty-copy">Todavía no publicaste ninguna nota.</p>
       )}
       {rows?.slice(0, pageSize).map((n) => (

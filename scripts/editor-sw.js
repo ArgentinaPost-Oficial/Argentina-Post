@@ -6,6 +6,7 @@ const files = [
   shell + "manifest.webmanifest",
   shell + "icon-192.png",
   shell + "icon-512.png",
+  /* media */
 ];
 self.addEventListener("install", (event) => {
   event.waitUntil(

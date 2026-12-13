@@ -1,6 +1,6 @@
+import {ThemeSwitch} from "../local/ThemeSwitch";
 import {Discussion, Share} from "./Discussion";
 import {isPortableImage} from "@/lib/portableImage";
-import covers from "./legacy-covers.json";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Body } from "@/components/Body";
@@ -29,10 +29,11 @@ interface Story {
 const fields = "revision,id,author_name,author_id,is_admin,likes,category,topic,title,summary,published_at";
 const pageSize = 20;
 const source = "https://github.com/ArgentinaPost-Oficial/Argentina-Post";
-const route = location.pathname.replace(/\/$/, "");
-const articleId = route.match(/^\/articulo\/([^/]+)$/)?.[1];
-const authorId = route.match(/^\/autor\/([^/]+)$/)?.[1];
-const category = new URLSearchParams(location.search).get("seccion") || "";
+const pathCategory=location.pathname.match(/^\/categoria\/([^/]+)$/)?.[1];
+const route = pathCategory?"":location.pathname.replace(/\/$/, "");
+const articleId = route.match(/^\/articulo\/([^/]+)$/)?.[1]?.slice(-36);
+const authorId = route.match(/^\/autor\/([^/]+)$/)?.[1]?.slice(-36);
+const category = pathCategory || new URLSearchParams(location.search).get("seccion") || "";
 const pageParam = Number(new URLSearchParams(location.search).get("pagina") || 1);
 const page = Number.isSafeInteger(pageParam) && pageParam > 0 && pageParam < 100000 ? pageParam : 1;
 const invalidRoute = route ? !uuidPattern.test(articleId || authorId || "") : !!category && !section(category);
@@ -48,10 +49,6 @@ function Byline({ story }: { story: Story }) {
   return <p className="reader-byline">Por <a href={"/autor/"+story.author_id}><strong>{story.author_name}</strong></a> {story.is_admin && <Official/>}<span aria-hidden="true"> · </span>
     <time dateTime={story.published_at}>{localDate(story.published_at)}</time></p>;
 }
-const legacyCovers: Record<string,string> = covers;
-function legacyCover(story:Story) {
-  return legacyCovers[story.id+"@"+story.revision];
-}
 async function readStories(query: URLSearchParams, signal?:AbortSignal): Promise<Story[]> {
   const response = await fetch(project.url + "/rest/v1/post_reader?" + query, {
     headers: { apikey: project.publishableKey }, signal, cache: "no-store",
@@ -60,7 +57,7 @@ async function readStories(query: URLSearchParams, signal?:AbortSignal): Promise
   return response.json();
 }
 async function missingCovers(rows:Story[],signal?:AbortSignal) {
-  const ids=[...new Set(rows.filter(n=>n.thumbnail==null && legacyCover(n)===undefined).map(n=>n.id))];
+  const ids=[...new Set(rows.filter(n=>n.thumbnail==null).map(n=>n.id))];
   const result=new Map<string,string>();
   if(!ids.length)return result;
   const groups=await Promise.all([0,1].map(async index=>{
@@ -73,7 +70,7 @@ async function missingCovers(rows:Story[],signal?:AbortSignal) {
   return result;
 }
 function StoryCard({ story, creatorPage, priority=false }: { story: Story; creatorPage: boolean; priority?:boolean }) {
-  const photo=story.thumbnail==null ? legacyCover(story) : isPortableImage(story.thumbnail) ? story.thumbnail : "";
+  const photo=isPortableImage(story.thumbnail) ? story.thumbnail : "";
   const Heading = creatorPage ? "h3" : "h2";
   return <article className="reader-card">
     {photo&&<a className="story-photo" href={articleUrl(story.id)} aria-label={story.title}><img loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" alt="" src={photo}/></a>}
@@ -87,6 +84,17 @@ function StoryCard({ story, creatorPage, priority=false }: { story: Story; creat
   </article>;
 }
 function Reader() {
+  useEffect(()=>{
+    if(!articleId)return;
+    function progress(){
+      const article=document.querySelector(".reader-article");
+      if(!article)return;
+      const rect=article.getBoundingClientRect();
+      document.documentElement.style.setProperty("--read",String(Math.min(1,Math.max(0,-rect.top/Math.max(1,rect.height-innerHeight)))));
+    }
+    window.addEventListener("scroll",progress,{passive:true});
+    return ()=>window.removeEventListener("scroll",progress);
+  },[]);
   const [stories, setStories] = useState<Story[] | null>(null);
   const [creator,setCreator]=useState<Creator|null>(null);
   const [featured,setFeatured]=useState<Story[]>([]);
@@ -138,6 +146,18 @@ function Reader() {
         params.set("limit", String(pageSize + 1));
       }
       try {
+        const edition=document.getElementById("edition");
+        if(edition?.textContent){
+          const seed=JSON.parse(edition.textContent) as {rows:Story[];opening:(Story|string)[];creator:Creator|null};
+          const {rows}=seed;
+          const opening=seed.opening.map(item=>typeof item==="string"?rows.find(x=>x.id===item)!:item);
+          if(articleId&&rows[0])rows[0].body=normalizeBody(rows[0].body,true);
+          setCreator(seed.creator);setFeatured(opening);setStories(rows.slice(0,pageSize));
+          setHasMore(rows.length>pageSize);
+          if(!articleId)void hydrate([...opening,...rows.slice(0,pageSize)],controller.signal);
+          edition.remove();
+          return;
+        }
         if(authorId) {
           const profile=await fetch(project.url+"/rest/v1/post_profiles?id=eq."+authorId+"&select=id,name,bio,avatar,is_admin",{
             headers:{apikey:project.publishableKey}, signal:controller.signal, cache:"no-store"});
@@ -168,7 +188,7 @@ function Reader() {
   const LatestHeading = featured.length ? "h2" : "h1";
   const single = articleId && stories?.[0];
   return <>
-    <header className="reader-mast">
+    <header className="reader-mast"><ThemeSwitch/>
       <a href="/" aria-label="Argentina Post, portada" className="wordmark">Argentina<span>Post</span></a>
       <a className="reader-write" href="/editor/">Abrir editor</a>
     </header>
@@ -184,7 +204,7 @@ function Reader() {
           <a className="reader-kicker" href={frontUrl(single.category)}>{section(single.category)?.name}</a> · {single.topic}
           <h1>{single.title}</h1><p className="reader-summary">{single.summary}</p>
           
-          <Body doc={single.body} /><Discussion id={single.id}/></article><aside className="mesa-card"><h2>Ficha de la nota</h2><Byline story={single}/><p className="reader-time">{readingTime(single.body)} min de lectura</p><Like id={single.id} count={single.likes}/><Share title={single.title}/><a className="reader-back" href="/">Volver a la portada</a>
+          <div className="reading-progress" aria-hidden="true"/><Body doc={single.body} /><Discussion id={single.id}/></article><aside className="mesa-card"><h2>Ficha de la nota</h2><Byline story={single}/><p className="reader-time">{readingTime(single.body)} min de lectura</p><Like id={single.id} count={single.likes}/><Share title={single.title}/><a className="reader-back" href="/">Volver a la portada</a>
         </aside></div> : <>
           {featured.length>0 && <section aria-labelledby="popular-title">
             <h1 className="reader-section" id="popular-title">Más Me gusta{category && " en "+section(category)?.name}</h1>
@@ -212,7 +232,7 @@ function Reader() {
             </div>
             {(page > 1 || hasMore) && <nav className="reader-pages" aria-label="Páginas de publicaciones">
               {page > 1 && <a href={frontUrl(category, page - 1, authorId)}>Página anterior</a>}
-              {hasMore && <button type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore?"Cargando…":"Cargar más"}</button>}
+              {hasMore && <a className="more-link" href={frontUrl(category,page+1,authorId)} onClick={e=>{if(!e.metaKey&&!e.ctrlKey){e.preventDefault();void loadMore()}}}>{loadingMore?"Cargando…":"Cargar más"}</a>}
             </nav>}
             <p className="load-message" role="status">{moreStatus}</p>
           </section>

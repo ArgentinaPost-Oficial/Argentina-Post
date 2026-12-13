@@ -2,7 +2,8 @@ node_modules/
 .next/
 .env
 .env.local
-.env.*.local
+.env.*
+!.env.example
 data/
 *.tsbuildinfo
 public/descargas/*.zip
