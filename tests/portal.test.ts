@@ -42,3 +42,14 @@ test("Los archivos quedan fuera del HTML y un video se entrega por rangos",async
  assert.equal((await range("bytes=9-")).status,416);
  assert.equal((await visit("/archivo/"+id+"/2/../../bad")).status,404);
 });
+
+test("Un enlace histórico no pide el cuerpo, las fotos ni la lista de notas",async t=>{
+ const fields:string[]=[];
+ t.mock.method(globalThis,"fetch",async (url:string)=>{
+    fields.push(new URL(url).searchParams.get("select")??"");
+    return Response.json([{id,title:"Crónica",name:"Ana"}]);
+ });
+ assert.equal((await visit("/articulo/"+id)).headers.get("location"),"https://example.org/articulo/cronica-"+id);
+ assert.equal((await visit("/autor/"+id+"?seccion=historia&pagina=2")).headers.get("location"),"https://example.org/autor/ana-"+id+"?seccion=historia&pagina=2");
+ assert.deepEqual(fields,["id,title","id,name"]);
+});

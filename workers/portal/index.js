@@ -35,6 +35,9 @@ async function sitemap(origin){
  const xml=[...paths,...creators].slice(0,50000).map(path=>"<url><loc>"+esc(origin+path)+"</loc></url>").join("");
  return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+xml+'</urlset>',{headers:{"Content-Type":"application/xml; charset=UTF-8","Cache-Control":"public,max-age=60"}});
 }
+function temporary(target){
+ return new Response(null,{status:302,headers:{Location:target,"Cache-Control":"public,max-age=0,s-maxage=30"}});
+}
 async function readArticle(id){
  // Editors prior to this release only write the full portable document.
  const rows=await read({select:fields+",body:body->web,thumbnail:body->>thumbnail",id:"eq."+id});
@@ -63,22 +66,35 @@ async function render(url,env){
  const page=Number(q.get("pagina")||1);
  if(!Number.isInteger(page)||page<1||page>=100000)return missing();
  const single=match?.[1]==="articulo",profile=match?.[1]==="autor",id=match?.[2];
- const creator=profile?(await read({select:"id,name,bio,avatar,is_admin",id:"eq."+id},"post_profiles"))[0]:null;
- if(profile&&!creator)return missing();
+ const listing=(path)=>{
+   const link=new URL(path,origin);
+   if(profile&&cat)link.searchParams.set("seccion",cat);
+   if(page>1)link.searchParams.set("pagina",String(page));
+   return link.href;
+ };
+ if(!match&&cat&&path==="/")return temporary(listing("/categoria/"+cat));
+ if(match&&path.replace(/\/$/,"")==="/"+match[1]+"/"+id){
+   const [record]=await read({select:single?"id,title":"id,name",id:"eq."+id},single?"post_reader":"post_profiles");
+   if(!record)return missing();
+   return temporary(single?origin+article(record):listing(author(record)));
+ }
  const filters={select:fields+",thumbnail:body->>thumbnail",order:"published_at.desc,id.desc",limit:21,offset:(page-1)*20};
  if(cat)filters.category="eq."+cat;
  if(profile)filters.author_id="eq."+id;
- const [rows,ranked]=await Promise.all([
+ const [rows,ranked,profiles]=await Promise.all([
    single?readArticle(id):read(filters),
    !match&&page===1?read({...filters,order:"likes.desc,published_at.desc,id.desc",limit:4}):[]
+ ,profile?read({select:"id,name,bio,avatar,is_admin",id:"eq."+id},"post_profiles"):[]
  ]);
+ const creator=profiles[0]??null;
+ if(profile&&!creator)return missing();
  if(!rows.length&&(single||page>1))return missing();
  const r=rows[0];
  const base=single?article(r):profile?author(creator):cat?"/categoria/"+cat:"/";
  const canonical=new URL(base,origin);
  if(profile&&cat)canonical.searchParams.set("seccion",cat);
  if(!single&&page>1)canonical.searchParams.set("pagina",page);
- if(path!==base||(!match&&q.has("seccion")))return Response.redirect(canonical.href,302);
+ if(path!==base||(!match&&q.has("seccion")))return temporary(canonical.href);
  const name=single?r.title:creator?.name||section?.name||"Argentina Post";
  const title=name+(page>1?" · Página "+page:"")+(base==="/"?"":" · Argentina Post");
  const desc=single?r.summary:creator?.bio||"Leé y publicá artículos en "+name+". Gratis, sin suscripción y de código abierto.";
@@ -129,7 +145,7 @@ export default {
    const range=path.startsWith("/archivo/")?request.headers.get("Range"):null;
    if(hit)return partial(hit,range);
    const response=await render(url,env);
-   if(cache&&response.status===200)ctx.waitUntil(cache.put(url.href,response.clone()));
+   if(cache&&(response.status===200||response.status===302))ctx.waitUntil(cache.put(url.href,response.clone()));
    return partial(response,range);
   }catch{
    return new Response("Edición temporalmente no disponible. Volvé a intentar en unos segundos.",{status:503,headers:{"Retry-After":"30","Cache-Control":"no-store"}});
