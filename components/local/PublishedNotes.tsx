@@ -1,3 +1,4 @@
+import {CreatorStats} from "../CreatorStats";
 import { useEffect, useRef, useState } from "react";
 import { Eye, Pencil, Plus, RotateCw, Trash2, X } from "lucide-react";
 import { Body } from "@/components/Body";
@@ -7,7 +8,7 @@ import { authorClient, type Publication } from "./publish";
 
 type Summary = Publication &
   Pick<Draft, "title" | "summary" | "category" | "topic"> & {
-    published_at: string;
+    published_at: string; likes:number;
   };
 export type RemoteNote = Draft & Summary;
 type Action =
@@ -15,13 +16,13 @@ type Action =
 const pageSize = 10;
 
 export function PublishedNotes({
-  author,
+  author, drafts,
   name,
   onNew,
   onEdit,
   onRemoved,
 }: {
-  author: string;
+  author: string; drafts?:number;
   name: string;
   onNew: () => void;
   onEdit: (note: RemoteNote) => void;
@@ -41,8 +42,8 @@ export function PublishedNotes({
     setRows(null);
     setError("");
     const query=authorClient()
-      .from("post_publications")
-      .select("id,revision,title,summary,category,topic,published_at")
+      .from("post_reader")
+      .select("id,revision,title,summary,category,topic,published_at,likes")
       .eq("author_id", author);
     if(search)query.ilike("title","%"+search+"%");
     void query.order("published_at", { ascending: oldest })
@@ -153,6 +154,7 @@ export function PublishedNotes({
       </div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      <CreatorStats id={author} drafts={drafts} version={version}/>
       <form className="note-search" onSubmit={event=>{event.preventDefault();setPage(0);setSearch(String(new FormData(event.currentTarget).get("q")).trim())}}>
         <input aria-label="Buscar por título" type="search" name="q" placeholder="Buscar por título" maxLength={120}/>
         <button className="secondary-action">Buscar</button>
@@ -179,7 +181,7 @@ export function PublishedNotes({
           <p className="story-deck">{n.summary}</p>
           <time dateTime={n.published_at}>
             {localDate(n.published_at, true)}
-          </time>
+          </time> · ♥ {n.likes} Me gusta
           <div className="story-actions">
             <button disabled={busy} onClick={() => void open(n, false)}>
               <Eye size={16} />

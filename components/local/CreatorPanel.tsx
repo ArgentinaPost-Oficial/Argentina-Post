@@ -32,12 +32,12 @@ async function smallPicture(file: File) {
   const bitmap = await createImageBitmap(file);
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 144;
+    canvas.width = canvas.height = 256;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw Error("No se pudo abrir la foto.");
     const side = Math.min(bitmap.width, bitmap.height);
     ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, 144, 144);
+    ctx.fillRect(0, 0, 256, 256);
     ctx.drawImage(
       bitmap,
       (bitmap.width - side) / 2,
@@ -46,10 +46,11 @@ async function smallPicture(file: File) {
       side,
       0,
       0,
-      144,
-      144,
+      256,
+      256,
     );
-    return canvas.toDataURL("image/jpeg", 0.82);
+    const photo=canvas.toDataURL("image/jpeg", 0.82);
+    return photo.length<=90000?photo:canvas.toDataURL("image/jpeg",0.55);
   } finally {
     bitmap.close();
   }
@@ -316,6 +317,7 @@ export function CreatorPanel({
                 />
               </div>
               <div>
+                <small className="signature-label">Firma de autor</small>
                 <h2>{profile.name}</h2>
                 {profile.is_admin && <Official />}
               </div>
@@ -334,6 +336,7 @@ export function CreatorPanel({
               <Pencil size={15} />
               Editar perfil
             </button>
+            <a className="public-profile" href={"https://argentina-post.reddark4358.workers.dev/autor/"+profile.id} rel="noopener" target="_blank">Ver perfil público ↗</a>
           </div>
           <aside
             className="creator-account"

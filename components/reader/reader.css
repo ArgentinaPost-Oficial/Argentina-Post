@@ -147,3 +147,25 @@ body:has(.reader-main){--canvas:#eee7d3}
 [data-editor-theme=dark] body:has(.reader-main){--canvas:#191f29;--ink:#fff3d6;--muted:#d2c7b4;--mesa-paper:#242d39;--line:#756e60;--red:#ff9778;background:var(--canvas);color:var(--ink)}
 [data-editor-theme=dark] .reader-main :is(.opening-photo,.reader-like button,.reader-creator,.reader-discussion){background:var(--mesa-paper);color:var(--ink);box-shadow:none}
 [data-editor-theme=dark] .reader-main .reader-section{color:var(--canvas)}
+.reader-main .reader-creator{border-top:5px solid var(--red);margin-bottom:36px}
+.reader-main .reader-creator-bio{color:var(--muted)}
+.reader-main .reader-creator-portrait{align-self:start}
+.reader-main .reader-creator-portrait>*{box-shadow:0 0 0 5px var(--mesa-paper),0 0 0 7px var(--line)}
+.reader-main .continuation{border-top:2px solid var(--ink);margin-top:48px;padding-top:20px}
+.reader-main .reader-article figure img{cursor:zoom-in}
+.reader-main .reader-article figure img:focus-visible{outline:3px solid var(--red)}
+.photo-dialog{padding:0;max-width:96vw;max-height:95vh;background:#10141e;color:white;border:0}
+.photo-dialog::backdrop{background:#10141ee6}
+.photo-dialog img{display:block;max-width:95vw;max-height:80vh;margin:auto;object-fit:contain}
+.photo-dialog button{display:block;margin:10px 12px 10px auto;cursor:pointer;color:inherit;background:transparent;border:1px solid;padding:10px 18px}
+@media(max-width:480px){.signature-stats dl{grid-template-columns:repeat(2,minmax(0,1fr))}.reader-creator-identity{min-width:0}}
+@media(max-width:680px){
+  .reader-main .reader-creator{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:15px;padding:22px 16px}
+  .reader-creator-identity{display:contents}
+  .reader-creator-identity h1{overflow-wrap:anywhere;min-width:0}
+  .reader-main .reader-creator-identity>:not(h1){grid-column:1/-1;margin:0}
+  .reader-main .reader-creator-portrait>*{max-width:68px!important;height:68px!important}
+  .reader-main .signature-stats dl{grid-template-columns:1.3fr 1fr 1.1fr;gap:5px;margin-top:0}
+  .reader-main .signature-stats dl div{padding-left:6px;border-width:2px;min-width:0}
+  .reader-main .signature-stats dt{font-size:clamp(9px,2.5vw,11px);letter-spacing:0}
+}

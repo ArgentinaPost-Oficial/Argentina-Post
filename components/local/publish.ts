@@ -68,9 +68,12 @@ export async function publishNote(ref: Publication, note: ReturnType<typeof prep
   if(cover){
     const img=new Image();img.src=cover.attrs!.src;await img.decode();
     const canvas=document.createElement("canvas");canvas.width=Math.min(480,img.naturalWidth);canvas.height=Math.max(1,Math.round(canvas.width*img.naturalHeight/img.naturalWidth));
-    canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);thumbnail=canvas.toDataURL("image/jpeg",0.68);
+    canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);thumbnail=canvas.toDataURL("image/webp",0.73);if(!isPortableImage(thumbnail))thumbnail=canvas.toDataURL("image/jpeg",0.68);
   }
-  note={...note,body:{...note.body,...{thumbnail}}};
+  // Keep the offline original editable. The public Worker requests only web,
+  // whose media nodes retain their exact position in the original.
+  const web=JSON.parse(JSON.stringify(note.body,(key,value)=>key==="src"?undefined:value));
+  note={...note,body:{...note.body,...{thumbnail,web}}};
   const table = db.from("post_publications");
   const change = ref.revision === 0
     ? table.insert({ ...note, id: ref.id })

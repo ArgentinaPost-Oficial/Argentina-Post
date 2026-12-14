@@ -9,6 +9,12 @@ export async function webEditor(out) {
   const zip = unzipSync(await readFile("public/descargas/editor-local.zip"));
   const media = {};
   const html = externalize(strFromU8(zip["Argentina Post - Editor.html"]),media)
+    .replace(/<script>([\s\S]*)<\/script>/,(_,code)=>{
+      const path="ap-"+createHash("sha256").update(code).digest("hex").slice(0,20)+".js";
+      media[path]=Buffer.from(code);
+      return '<script defer src="/'+path+'"></script>';
+    })
+    .replace("script-src 'unsafe-inline'", "script-src 'self'")
     .replace("font-src data:", "font-src 'self' data:")
     .replace("</head>", '<meta name="robots" content="noindex"></head>')
     .replace('<html lang="es-AR">', '<html lang="es-AR" data-web-editor>')

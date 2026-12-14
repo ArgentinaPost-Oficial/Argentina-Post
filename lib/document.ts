@@ -79,7 +79,7 @@ export function assetId(src: unknown) {
 }
 export function safeMedia(s: unknown) {
   return typeof s === "string" &&
-    (assetId(s) || /^\/edicion\/[a-z0-9-]+\.webp$/.test(s))
+    (assetId(s) || /^\/archivo\/[a-f0-9-]{36}\/\d{1,10}\/\d{1,5}(?:\.\d{1,5}){0,34}$/.test(s) || /^\/edicion\/[a-z0-9-]+\.webp$/.test(s))
     ? s
     : "";
 }

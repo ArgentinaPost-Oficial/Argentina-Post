@@ -1,3 +1,4 @@
+import {fileRoute,detach,binary,partial} from "./media.js";
 import project from "../../components/local/project.json";
 import {sections} from "../../lib/catalog";
 const fields="revision,id,author_name,author_id,is_admin,likes,category,topic,title,summary,published_at";
@@ -34,15 +35,26 @@ async function sitemap(origin){
  const xml=[...paths,...creators].slice(0,50000).map(path=>"<url><loc>"+esc(origin+path)+"</loc></url>").join("");
  return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+xml+'</urlset>',{headers:{"Content-Type":"application/xml; charset=UTF-8","Cache-Control":"public,max-age=60"}});
 }
+async function readArticle(id){
+ // Editors prior to this release only write the full portable document.
+ const rows=await read({select:fields+",body:body->web,thumbnail:body->>thumbnail",id:"eq."+id});
+ if(rows[0]&&!rows[0].body?.content)return read({select:fields+",body",id:"eq."+id});
+ return rows;
+}
 async function render(url,env){
  const {pathname:path,searchParams:q,origin}=url;
  if(path==="/sitemap.xml")return sitemap(origin);
+ const file=path.match(fileRoute);
+ if(file){
+   const [,id,revision,indexes]=file;
+   const field=indexes.split(".").map(n=>"->content->"+n).join("");
+   const [row]=await read({select:"src:body"+field+"->attrs->>src",id:"eq."+id,revision:"eq."+revision});
+   return binary(row?.src)??missing();
+ }
  const cover=path.match(/^\/portada\/([a-f0-9-]{36})$/);
  if(cover){
-  const [row]=await read({select:"thumbnail:body->>thumbnail",id:"eq."+cover[1]});
-  const image=row?.thumbnail?.match(/^data:image\/(jpeg|webp|png);base64,([a-zA-Z0-9+/=]+)$/);
-  if(!image)return missing();
-  return new Response(Uint8Array.from(atob(image[2]),c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/"+image[1],"Cache-Control":"public,max-age=30","X-Content-Type-Options":"nosniff"}});
+   const [row]=await read({select:"thumbnail:body->>thumbnail",id:"eq."+cover[1],...(q.has("v")?{revision:"eq."+q.get("v")}:{})});
+   return row?.thumbnail?.startsWith("data:image/")?binary(row.thumbnail)??missing():missing();
  }
  const match=path.match(/^\/(articulo|autor)\/(?:[a-z0-9-]+-)?([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i);
  const cat=path.startsWith("/categoria/")?path.slice(11):q.get("seccion");
@@ -57,7 +69,7 @@ async function render(url,env){
  if(cat)filters.category="eq."+cat;
  if(profile)filters.author_id="eq."+id;
  const [rows,ranked]=await Promise.all([
-   read(single?{select:fields+",body",id:"eq."+id}:filters),
+   single?readArticle(id):read(filters),
    !match&&page===1?read({...filters,order:"likes.desc,published_at.desc,id.desc",limit:4}):[]
  ]);
  if(!rows.length&&(single||page>1))return missing();
@@ -80,10 +92,18 @@ async function render(url,env){
   main+=rows.slice(0,20).map(row=>"<article><h2>"+link(article(row),row.title)+"</h2><p>"+esc(row.summary)+"</p></article>").join("");
   if(rows.length>20){const next=new URL(canonical);next.searchParams.set("pagina",page+1);main+=link(next.href,"Página siguiente")}
  }
- const image=single&&r.body?.thumbnail?origin+"/portada/"+id+"?v="+r.revision:null;
+ const image=single&&(r.thumbnail||r.body?.thumbnail)?origin+"/portada/"+id+"?v="+r.revision:null;
  if(image)data.image=image;
+ if(single)detach(r);
+ for(const row of [...rows,...ranked]){
+   if(row.thumbnail)row.thumbnail="/portada/"+row.id+"?v="+row.revision;
+ }
+ const verify=(key,name)=>typeof key==="string"&&/^[A-Za-z0-9_-]+$/.test(key)?'<meta name="'+name+'" content="'+key+'">':"";
+ const verification=verify(env.GOOGLE_SITE_VERIFICATION,"google-site-verification")+verify(env.BING_SITE_VERIFICATION,"msvalidate.01");
+ const crumbs={"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[{name:"Argentina Post",item:origin+"/"},...(single&&sections.some(s=>s.slug===r.category)?[{name:sections.find(s=>s.slug===r.category).name,item:origin+"/categoria/"+r.category}]:[]),{name,item:canonical.href}].map((entry,i)=>({...entry,"@type":"ListItem",position:i+1}))};
+ const extra=base==="/"?{"@context":"https://schema.org","@type":"Organization",name:"Argentina Post",url:origin+"/",logo:origin+"/editor/icon-512.png"}:crumbs;
  const meta=Object.entries({...(image?{"og:image":image}:{}),"og:title":title,"og:description":desc,"og:url":canonical.href,"og:type":single?"article":"website","og:site_name":"Argentina Post"}).map(([k,v])=>'<meta property="'+k+'" content="'+esc(v)+'">').join("");
- const head='<title>'+esc(title)+'</title><link rel="canonical" href="'+esc(canonical.href)+'"><meta name="description" content="'+esc(desc)+'"><meta name="twitter:card" content="summary">'+meta+'<script type="application/ld+json">'+json(data)+'</script>';
+ const head=verification+'<title>'+esc(title)+'</title><link rel="canonical" href="'+esc(canonical.href)+'"><meta name="description" content="'+esc(desc)+'"><meta name="twitter:card" content="summary">'+meta+'<script type="application/ld+json">'+json([data,extra])+'</script>';
  const shell=await env.ASSETS.fetch(new URL("/",origin).href);
  const opening=ranked.map(row=>rows.some(x=>x.id===row.id)?row.id:row);
  const seed='<script id="edition" type="application/json">'+json({rows,opening,creator})+'</script>';
@@ -94,15 +114,23 @@ export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url),path=url.pathname;
   if(path==="/robots.txt")return new Response("User-agent: *\nAllow: /\nSitemap: "+url.origin+"/sitemap.xml\n");
-  if(!/^\/(?:$|portada\/|articulo\/|autor\/|categoria\/|sitemap\.xml$)/.test(path))return env.ASSETS.fetch(request);
+  if(/^\/ap-[0-9a-f]{20}\.(js|woff2|png)$/.test(path)){
+    const asset=await env.ASSETS.fetch(request);
+    if(asset.status!==200)return asset;
+    const result=new Response(asset.body,asset);
+    result.headers.set("Cache-Control","public,max-age=31536000,immutable");
+    return result;
+  }
+  if(!/^\/(?:$|archivo\/|portada\/|articulo\/|autor\/|categoria\/|sitemap\.xml$)/.test(path))return env.ASSETS.fetch(request);
   if(!["GET","HEAD"].includes(request.method))return new Response(null,{status:405});
   try{
    const cache=globalThis.caches?.default;
    const hit=await cache?.match(url.href);
-   if(hit)return hit;
+   const range=path.startsWith("/archivo/")?request.headers.get("Range"):null;
+   if(hit)return partial(hit,range);
    const response=await render(url,env);
    if(cache&&response.status===200)ctx.waitUntil(cache.put(url.href,response.clone()));
-   return response;
+   return partial(response,range);
   }catch{
    return new Response("Edición temporalmente no disponible. Volvé a intentar en unos segundos.",{status:503,headers:{"Retry-After":"30","Cache-Control":"no-store"}});
   }

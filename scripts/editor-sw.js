@@ -21,7 +21,7 @@ self.addEventListener("install", (event) => {
       ).join("");
       if (digest !== "__SHELL_HASH__") throw Error("Despliegue en curso");
       await cache.addAll(
-        files.slice(1).map((url) => new Request(url, { cache: "reload" })),
+        files.slice(1).map((url) => new Request(url, { cache: url.startsWith("/ap-")?"force-cache":"reload" })),
       );
       await cache.put(shell, response);
     })(),

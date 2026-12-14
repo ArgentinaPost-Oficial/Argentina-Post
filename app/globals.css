@@ -1881,3 +1881,13 @@ body .reader-mast,.local-sheet .desk-header{border-top:6px solid var(--ink)}.rea
 .discussion{border-top:2px solid var(--ink);padding-top:18px;margin-top:24px}.discussion form,.discussion label{display:grid;gap:6px}.discussion form{gap:12px}.discussion form button{justify-self:start}.discussion :is(input,textarea){padding:8px;max-width:100%;min-width:0;border:1px solid var(--line)}.discussion textarea{min-height:76px}.discussion article{border-top:1px solid var(--line);padding:12px 0}.discussion article p{white-space:pre-wrap}.discussion button,.reader-main aside button{padding:7px 12px;cursor:pointer}
 @media(max-width:830px){.reader-main .mesa-grid:not(.reader-creator-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.pared-opening{grid-template-columns:1fr}.reader-main .mesa-grid:not(.reader-creator-grid){gap:12px}.reader-main .mesa-grid .reader-card h2{font-size:24px}.reader-main .mesa-grid .reader-summary{display:none}.desk-header .desk-wordmark{font-size:30px}.opening-rail{border:0;padding:0}}
+
+/* Firma y actividad */
+.signature-stats dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));border-block:1px solid var(--line);gap:16px;margin:20px 0 12px;padding-block:16px}
+.signature-stats dl div{display:flex;flex-direction:column-reverse;gap:5px;padding-left:14px;border-left:3px solid var(--red)}
+.signature-stats dt{font:700 11px/1.3 Arial,sans-serif;text-transform:uppercase;letter-spacing:.055em;color:var(--muted)}
+.signature-stats dd{margin:0;color:var(--ink);font:800 38px/1 Pared,Impact,sans-serif}
+.signature-stats nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.signature-stats nav a{border:1px solid var(--line);padding:8px 12px;color:var(--ink);font-size:14px}
+.signature-stats nav a:hover{background:var(--ink);color:var(--mesa-paper)}
+.signature-stats small{color:var(--muted)}

@@ -1,3 +1,4 @@
+import {CreatorStats} from "../CreatorStats";
 import {ThemeSwitch} from "../local/ThemeSwitch";
 import {Discussion, Share} from "./Discussion";
 import {isPortableImage} from "@/lib/portableImage";
@@ -37,16 +38,30 @@ const category = pathCategory || new URLSearchParams(location.search).get("secci
 const pageParam = Number(new URLSearchParams(location.search).get("pagina") || 1);
 const page = Number.isSafeInteger(pageParam) && pageParam > 0 && pageParam < 100000 ? pageParam : 1;
 const invalidRoute = route ? !uuidPattern.test(articleId || authorId || "") : !!category && !section(category);
-const articleUrl = (id: string) => "/articulo/" + id;
+const edition=document.getElementById("edition");
+const pretty=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,65).replace(/^-|-$/g,"")||"post";
+const articleUrl = (story:Story) => "/articulo/" + (edition?pretty(story.title)+"-":"")+story.id;
+function initialEdition(){
+  if(!edition?.textContent)return null;
+  try{
+    const seed=JSON.parse(edition.textContent) as {rows:Story[];opening:(Story|string)[];creator:Creator|null};
+    const {rows}=seed;
+    const opening=seed.opening.map(item=>typeof item==="string"?rows.find(x=>x.id===item)!:item);
+    if(articleId&&rows[0])rows[0].body=normalizeBody(rows[0].body,true);
+    return {creator:seed.creator,opening,rows:rows.slice(0,pageSize),more:rows.length>pageSize};
+  }catch{return null}
+}
+const initial=initialEdition();
+edition?.remove();
 function frontUrl(slug: string, n = 1, creator?:string) {
   const query = new URLSearchParams();
-  if (slug) query.set("seccion", slug);
+  if (slug&&(!edition||creator)) query.set("seccion", slug);
   if (n > 1) query.set("pagina", String(n));
-  const path = creator ? "/autor/"+creator : "/";
+  const path = creator ? "/autor/"+creator : slug&&edition?"/categoria/"+slug:"/";
   return query.size ? path+"?" + query : path;
 }
 function Byline({ story }: { story: Story }) {
-  return <p className="reader-byline">Por <a href={"/autor/"+story.author_id}><strong>{story.author_name}</strong></a> {story.is_admin && <Official/>}<span aria-hidden="true"> · </span>
+  return <p className="reader-byline">Por <a href={"/autor/"+(edition?pretty(story.author_name)+"-":"")+story.author_id}><strong>{story.author_name}</strong></a> {story.is_admin && <Official/>}<span aria-hidden="true"> · </span>
     <time dateTime={story.published_at}>{localDate(story.published_at)}</time></p>;
 }
 async function readStories(query: URLSearchParams, signal?:AbortSignal): Promise<Story[]> {
@@ -70,18 +85,33 @@ async function missingCovers(rows:Story[],signal?:AbortSignal) {
   return result;
 }
 function StoryCard({ story, creatorPage, priority=false }: { story: Story; creatorPage: boolean; priority?:boolean }) {
-  const photo=isPortableImage(story.thumbnail) ? story.thumbnail : "";
+  const photo=story.thumbnail==="/portada/"+story.id+"?v="+story.revision||isPortableImage(story.thumbnail) ? story.thumbnail : "";
   const Heading = creatorPage ? "h3" : "h2";
   return <article className="reader-card">
-    {photo&&<a className="story-photo" href={articleUrl(story.id)} aria-label={story.title}><img loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" alt="" src={photo}/></a>}
+    {photo&&<a className="story-photo" href={articleUrl(story)} aria-label={story.title}><img loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" alt="" src={photo}/></a>}
     <p className="reader-topic">
       <a className="reader-kicker" href={frontUrl(story.category)}>{section(story.category)?.name || story.category}</a> · {story.topic}
     </p>
-    <Heading><a href={articleUrl(story.id)}>{story.title}</a></Heading>
+    <Heading><a href={articleUrl(story)}>{story.title}</a></Heading>
     <p className="reader-summary">{story.summary}</p>
     {creatorPage ? <time className="reader-byline" dateTime={story.published_at}>{localDate(story.published_at)}</time> : <Byline story={story} />}
     <Like id={story.id} count={story.likes} />
   </article>;
+}
+function Related({story}:{story:Story}){
+  const [items,setItems]=useState<Story[]>([]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const query=new URLSearchParams({select:fields+",thumbnail:body->>thumbnail",category:"eq."+story.category,id:"neq."+story.id,order:"likes.desc,published_at.desc,id.desc",limit:"8"});
+    void readStories(query,controller.signal).then(rows=>{
+      setItems(rows.sort((a,b)=>Number(b.topic===story.topic)-Number(a.topic===story.topic)).slice(0,3));
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[story.id,story.category,story.topic]);
+  if(!items.length)return null;
+  return <section className="continuation"><h2 className="reader-section">Más en {section(story.category)?.name}</h2>
+    <div className="mesa-grid">{items.map(item=><StoryCard key={item.id} story={item} creatorPage={true}/>)}</div>
+  </section>;
 }
 function Reader() {
   useEffect(()=>{
@@ -95,11 +125,11 @@ function Reader() {
     window.addEventListener("scroll",progress,{passive:true});
     return ()=>window.removeEventListener("scroll",progress);
   },[]);
-  const [stories, setStories] = useState<Story[] | null>(null);
-  const [creator,setCreator]=useState<Creator|null>(null);
-  const [featured,setFeatured]=useState<Story[]>([]);
+  const [stories, setStories] = useState<Story[] | null>(initial?.rows??null);
+  const [creator,setCreator]=useState<Creator|null>(initial?.creator??null);
+  const [featured,setFeatured]=useState<Story[]>(initial?.opening??[]);
   const [failed, setFailed] = useState(false);
-  const [hasMore,setHasMore]=useState(false);
+  const [hasMore,setHasMore]=useState(initial?.more??false);
   const [loadingMore,setLoadingMore]=useState(false);
   const [moreStatus,setMoreStatus]=useState("");
   const pending=useRef(false);
@@ -146,16 +176,8 @@ function Reader() {
         params.set("limit", String(pageSize + 1));
       }
       try {
-        const edition=document.getElementById("edition");
-        if(edition?.textContent){
-          const seed=JSON.parse(edition.textContent) as {rows:Story[];opening:(Story|string)[];creator:Creator|null};
-          const {rows}=seed;
-          const opening=seed.opening.map(item=>typeof item==="string"?rows.find(x=>x.id===item)!:item);
-          if(articleId&&rows[0])rows[0].body=normalizeBody(rows[0].body,true);
-          setCreator(seed.creator);setFeatured(opening);setStories(rows.slice(0,pageSize));
-          setHasMore(rows.length>pageSize);
-          if(!articleId)void hydrate([...opening,...rows.slice(0,pageSize)],controller.signal);
-          edition.remove();
+        if(initial){
+          if(!articleId)void hydrate([...initial.opening,...initial.rows],controller.signal);
           return;
         }
         if(authorId) {
@@ -204,7 +226,7 @@ function Reader() {
           <a className="reader-kicker" href={frontUrl(single.category)}>{section(single.category)?.name}</a> · {single.topic}
           <h1>{single.title}</h1><p className="reader-summary">{single.summary}</p>
           
-          <div className="reading-progress" aria-hidden="true"/><Body doc={single.body} /><Discussion id={single.id}/></article><aside className="mesa-card"><h2>Ficha de la nota</h2><Byline story={single}/><p className="reader-time">{readingTime(single.body)} min de lectura</p><Like id={single.id} count={single.likes}/><Share title={single.title}/><a className="reader-back" href="/">Volver a la portada</a>
+          <div className="reading-progress" aria-hidden="true"/><Body doc={single.body} zoom /><Discussion id={single.id}/></article><aside className="mesa-card"><h2>Ficha de la nota</h2><Byline story={single}/><p className="reader-time">{readingTime(single.body)} min de lectura</p><Like id={single.id} count={single.likes}/><Share title={single.title}/><a className="reader-back" href="/">Volver a la portada</a>
         </aside></div> : <>
           {featured.length>0 && <section aria-labelledby="popular-title">
             <h1 className="reader-section" id="popular-title">Más Me gusta{category && " en "+section(category)?.name}</h1>
@@ -220,6 +242,7 @@ function Reader() {
               <h1>{creator.name}</h1>
               {creator.is_admin && <Official />}
               {creator.bio && <p className="reader-creator-bio">{creator.bio}</p>}
+              <CreatorStats id={creator.id} publicPage/>
             </div>
           </header>}
           <section className={creator ? "reader-creator-stories" : undefined} aria-labelledby="reader-stories-title">
@@ -237,6 +260,7 @@ function Reader() {
             <p className="load-message" role="status">{moreStatus}</p>
           </section>
         </>}
+      {single&&<Related story={single}/>}
     </main>
     <footer className="reader-footer"><a href="/">Argentina Post</a><a href={source}>Código fuente</a></footer>
   </>;

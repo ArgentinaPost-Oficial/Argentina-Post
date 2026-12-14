@@ -23,3 +23,22 @@ test("Portada, enlaces anteriores, datos estructurados, escape y fallos de orige
  globalThis.fetch=async()=>new Response(null,{status:526});
  assert.equal((await visit("/")).status,503);
 });
+
+test("Los archivos quedan fuera del HTML y un video se entrega por rangos",async t=>{
+ const src="data:video/mp4;base64,YWJjZGVm";
+ const story={...row,revision:2,body:{type:"doc",content:[{type:"media",attrs:{kind:"video",src}}]}};
+ t.mock.method(globalThis,"fetch",async (input:RequestInfo|URL)=>{
+   const select=new URL(String(input)).searchParams.get("select");
+   return Response.json(select?.startsWith("src:")?[{src}]:[story]);
+ });
+ const path="/archivo/"+id+"/2/0";
+ const html=await(await visit("/articulo/arbol-script-"+id)).text();
+ assert.ok(html.includes(path));
+ assert.ok(!html.includes(src));
+ const range=(Range:string)=>worker.fetch(new Request("https://example.org"+path,{headers:{Range}}),env,{});
+ const bytes=await range("bytes=2-4");
+ assert.equal(bytes.status,206);assert.equal(bytes.headers.get("Content-Range"),"bytes 2-4/6");
+ assert.equal(await bytes.text(),"cde");
+ assert.equal((await range("bytes=9-")).status,416);
+ assert.equal((await visit("/archivo/"+id+"/2/../../bad")).status,404);
+});

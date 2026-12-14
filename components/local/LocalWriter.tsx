@@ -25,7 +25,7 @@ const format = "argentina-post/borrador-local/1";
 
 function LocalWriter() {
   const [profile,setProfile] = useState<Creator|null>(cachedProfile);
-  const [view,setView] = useState<"notes"|"write"|"profile">("notes");
+  const [view,setView] = useState<"notes"|"write"|"profile"|"drafts">("notes");
   const name = profile?.name || "";
   const [draft, setDraft] = useState<Draft>(blank);
   const [message, setMessage] = useState("");
@@ -43,6 +43,7 @@ function LocalWriter() {
   const [change,setChange] = useState(0);
   const slot = useRef(crypto.randomUUID() as string);
   const tokens = useRef(new Map<string,string>());
+  const [mobilePreview,setMobilePreview]=useState(false);
   const [focus,setFocus]=useState(false);
   const [stats,setStats]=useState({words:0,chars:0});
   const queued=useRef<{key:string;flush:()=>void;cancel:()=>void}|null>(null);
@@ -137,6 +138,17 @@ function LocalWriter() {
       const record=await readDraft(key);
       if (record?.owner===profile.id) loadDevice(record);
     } catch {setMessage("No se pudo abrir el borrador guardado.");}
+  }
+  async function duplicate(key:string){
+    if(!profile||!await flush())return;
+    try{
+      const base=await readDraft(key);
+      if(!base||base.owner!==profile.id)throw Error();
+      const copy={...base,key:crypto.randomUUID(),token:crypto.randomUUID(),publication:{id:crypto.randomUUID(),revision:0},modified:Date.now(),draft:{...base.draft,title:("Copia de "+base.draft.title).slice(0,200)}};
+      await storeDraft(copy,undefined);
+      setEntries(await listDrafts(profile.id));
+      loadDevice(copy);
+    }catch{setMessage("No se pudo duplicar el borrador. Revisá el almacenamiento disponible.")}
   }
   function changed() {
     setChange(n=>n+1);
@@ -265,6 +277,7 @@ function LocalWriter() {
       </div></header>
       {profile && (!webEditor || ownerReady===profile.id) && <nav className="desk-nav" aria-label="Secciones del editor">
         <button aria-current={view==="notes"?"page":undefined} onClick={()=>setView("notes")}><BookOpen/>Publicaciones</button>
+        {webEditor&&<button aria-current={view==="drafts"?"page":undefined} onClick={()=>setView("drafts")}>Borradores ({entries.length})</button>}
         <button aria-current={view==="write"?"page":undefined} onClick={()=>setView("write")}><PenLine/>Redacción</button>
         <button aria-current={view==="profile"?"page":undefined} onClick={()=>setView("profile")}><UserRound/>Mi perfil</button>
       </nav>}
@@ -275,8 +288,16 @@ function LocalWriter() {
       {profile && <div className="section-heading"><h1>Mi perfil</h1></div>}
       <CreatorPanel profile={profile} onProfile={setProfile} onRegistered={()=>setView("profile")}/>
     </div>
-    {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section publication-library"><PublishedNotes author={profile.id} name={profile.name}
+    {profile && (!webEditor || ownerReady===profile.id) && view==="notes" && <div className="desk-section publication-library"><PublishedNotes drafts={webEditor?entries.length:undefined} author={profile.id} name={profile.name}
       onEdit={openLive} onNew={()=>openLive()} onRemoved={id=>{if(publication.id===id){setPublication({id:crypto.randomUUID(),revision:0});setDirty(true);if(webEditor)setChange(n=>n+1);setMessage("Nota retirada. Podés conservar el texto como borrador.");}}}/></div>}
+    {profile && webEditor && view==="drafts" && <section className="desk-section drafts-panel">
+      <div className="section-heading"><h1>Borradores</h1><button className="primary" onClick={()=>openLive()}>Nueva nota</button></div>
+      <p>Guardados en este dispositivo. Al duplicar una nota se crea un artículo independiente.</p>
+      {!entries.length&&<p>Todavía no hay borradores.</p>}
+      {entries.map(row=><article className="draft-row" key={row.key}><div><time>{new Date(row.modified).toLocaleString("es-AR")}</time><h2>{row.title||"Sin título"}</h2></div>
+        <button className="secondary-action" onClick={()=>void openDevice(row.key)}>Abrir</button>
+        <button className="secondary-action" onClick={()=>void duplicate(row.key)}>Duplicar</button></article>)}
+    </section>}
     {profile && <section className="desk-section composition" data-focus={focus} hidden={view!=="write"} aria-labelledby="compose-heading">
     <div className="section-heading"><h1 id="compose-heading">{publication.revision ? "Editar publicación" : "Redacción"}</h1>
       <button className="secondary-action" onClick={()=>picker.current?.click()}>Abrir borrador</button></div>
@@ -318,10 +339,12 @@ function LocalWriter() {
       {preview && <>
         <h2 id="review-title">{publication.revision ? "Revisar corrección" : "Revisar publicación"}</h2>
         <p className="story-section"><strong>{section(preview.category)?.name}</strong> · {preview.topic}</p>
+        <button type="button" className="secondary-action" aria-pressed={mobilePreview} onClick={()=>setMobilePreview(!mobilePreview)}>{mobilePreview?"Vista de escritorio":"Vista móvil"}</button>
+        <div className={mobilePreview?"preview-phone":""}>
         <h3 className="read-title">{preview.title}</h3>
         <p className="story-deck">{preview.summary}</p>
         <p className="story-credit">Por {preview.author_name}</p>
-        <Body doc={preview.body} />
+        <Body doc={preview.body} /></div>
         <p>{publication.revision ? "Se actualizará la nota publicada y conservará su enlace y sus likes." : "Al confirmar, esta nota será pública en Argentina Post."}</p>
         {publishError && <p role="alert">{publishError}</p>}
         <div className="local-actions">

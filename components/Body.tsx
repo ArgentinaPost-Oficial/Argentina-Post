@@ -1,6 +1,7 @@
+import {ZoomImage} from "./ZoomImage";
 import React, { createElement, Fragment } from "react";
 import { type DocNode } from "@/lib/document";
-export function Body({ doc }: { doc: DocNode }) {
+export function Body({ doc,zoom=false }: { doc: DocNode;zoom?:boolean }) {
   function render(n: DocNode, i: number): React.ReactNode {
     const a = n.attrs || {},
       children = n.content?.map(render);
@@ -49,12 +50,12 @@ export function Body({ doc }: { doc: DocNode }) {
           {a.kind === "video" ? (
             <video
               controls
-              preload="metadata"
+              preload="none" playsInline
               aria-label={a.alt || a.caption || "Video de la publicación"}
               src={a.src}
             />
           ) : (
-            <img src={a.src} alt={a.alt || ""} loading="lazy" />
+            zoom?<ZoomImage src={a.src} alt={a.alt||a.caption||""}/>:<img src={a.src} alt={a.alt || ""} loading="lazy" />
           )}
           {a.caption && <figcaption>{a.caption}</figcaption>}
         </figure>

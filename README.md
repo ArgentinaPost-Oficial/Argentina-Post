@@ -450,3 +450,11 @@ El lector comparte fuentes con el editor web. Las fuentes y el papel se guardan 
 4. Solo el dueño del proyecto debe ejecutar en el SQL Editor de Supabase `select post_private.designate_admin('UUID_VERIFICADO'::uuid)` sustituyendo el marcador por el ID. Recargá el editor para comprobar la insignia.
 
 La designación no da permisos de moderación. La función privada de rotación recibe el SHA-256 binario del código nuevo de 64 caracteres hexadecimales y desvincula las sesiones recuperadas. La sesión de origen sigue activa. El código anterior guardado en el navegador no se actualiza automáticamente.
+
+### Actividad y borradores
+
+En **Publicaciones** podés consultar el total de artículos, los Me gusta acumulados, las categorías utilizadas y los borradores de este dispositivo. La búsqueda filtra los títulos y el selector ordena las fechas. El perfil público muestra la actividad de la firma desde su primera publicación disponible. Los filtros del autor permiten recorrer una categoría sin salir del perfil.
+
+En **Borradores** podés abrir un texto o duplicarlo. Una copia obtiene un identificador nuevo, así que al publicarla no se reemplaza el artículo original. En la revisión de la nota podés alternar entre una vista estrecha y otra de escritorio. Antes de cambiar de dispositivo, exportá un JSON. El acceso a tu cuenta recupera las publicaciones, pero los borradores siguen en el navegador.
+
+La versión 2 de IndexedDB conserva los borradores anteriores y separa los archivos al volver a guardar. Si tenés varias ventanas de una versión anterior abiertas, cerralas antes de actualizar. El editor portátil y los JSON conservan todos los archivos incluidos. La copia publicada queda en Supabase. El Worker entrega los archivos de una nota a través de rutas por revisión y admite solicitudes parciales de video. Las publicaciones nuevas incluyen una representación liviana para que el lector obtenga el texto sin descargar el video. Al final de una lectura aparecen hasta tres artículos de la misma categoría, priorizando el mismo ámbito entre los ocho con más Me gusta. Si no hay coincidencias, se omite la sección.
